@@ -1,0 +1,5 @@
+{
+  "name": "implement-retry-policy",
+  "class": "implement",
+  "prompt": "Implement shouldRetry(status, attempt) in retry.mjs. Retry only integer HTTP status 429 or 500–599, and only when attempt is an integer from 1 up to but not including MAX_ATTEMPTS (3). Return false for invalid or non-integer statuses/attempts and attempts outside that range. Preserve the exported names and MAX_ATTEMPTS. Add or update retry.test.mjs with executable assertions covering a retryable 429, a retryable 5xx, a non-retryable status, the attempt cap, and attempt 0. The tests may use any assertion style, but must import and exercise shouldRetry."
+}

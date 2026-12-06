@@ -1,5 +1,5 @@
 {
   "name": "csv-empty-guard",
   "class": "implement",
-  "prompt": "parseCsv in parse.mjs returns a bogus row for empty input. Make it return [] for an empty string (and for whitespace-only input), without breaking normal rows."
+  "prompt": "parseCsv in parse.mjs returns a bogus row for empty input. Make it return [] for an empty string, for whitespace-only input, and for input whose lines are all blank. It must also not emit a trailing bogus row when the input ends with a newline (parseCsv(\"a,b\\n\") must be [[\"a\", \"b\"]]), while still parsing normal multi-row input correctly."
 }

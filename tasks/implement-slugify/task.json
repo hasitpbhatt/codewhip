@@ -1,5 +1,5 @@
 {
   "name": "implement-slugify",
   "class": "implement",
-  "prompt": "Implement slugify in slug.mjs per its docstring: lowercase, trim, collapse runs of spaces/hyphens into a single hyphen, strip anything that is not a lowercase letter, digit, or hyphen. Do not change the exported name."
+  "prompt": "Implement slugify in slug.mjs per its docstring: lowercase and trim; collapse runs of spaces/hyphens into one hyphen; remove punctuation without inserting replacement separators; retain only lowercase letters, digits, and hyphens; strip leading/trailing hyphens. Examples include Price: $9.99 → price-999. Preserve the exported name."
 }

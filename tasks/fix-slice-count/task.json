@@ -1,5 +1,5 @@
 {
   "name": "fix-slice-count",
   "class": "implement",
-  "prompt": "picks.mjs: lastN(arr, n) must return the LAST n items of arr. It currently returns one too many. Fix it."
+  "prompt": "picks.mjs: lastN(arr, n) must return the LAST n items of arr. It currently returns one too many. For n <= 0 return []; for n greater than arr.length return all of arr. Preserve the input order and do not mutate arr."
 }

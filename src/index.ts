@@ -2217,11 +2217,33 @@ function defaultEvalTasksRoot(): string {
   return path.join(pkgRoot, EVAL_TASKS_DIR);
 }
 
+/** Flags `cmdEval` understands. `flag()` is an indexOf lookup, so anything not
+ * listed here would be silently ignored — `--timeout 120` (really
+ * `--timeout-sec`) and `--max-tokens` (really `--token-budget`) both parsed as
+ * nothing and the run quietly used its defaults. */
+export const EVAL_KNOWN_FLAGS: ReadonlySet<string> = new Set([
+  "--task", "--provider", "--model", "--max-steps", "--token-budget",
+  "--timeout-sec", "--tasks", "--keep", "--free",
+]);
+
+/** Unknown `--flags` in an eval argv, in the order given. */
+export function unknownEvalFlags(args: string[]): string[] {
+  return args.filter((a) => a.startsWith("--") && !EVAL_KNOWN_FLAGS.has(a));
+}
+
 async function cmdEval(args: string[]): Promise<void> {
   const flag = (name: string): string | undefined => {
     const i = args.indexOf(name);
     return i !== -1 ? args[i + 1] : undefined;
   };
+  const unknown = unknownEvalFlags(args);
+  if (unknown.length > 0) {
+    console.error(
+      `codewhip eval: unknown flag(s): ${unknown.join(", ")} — see: codewhip eval --help`,
+    );
+    process.exitCode = 1;
+    return;
+  }
   const only = flag("--task");
   const keep = args.includes("--keep");
   const maxSteps = Number(flag("--max-steps") ?? 25);

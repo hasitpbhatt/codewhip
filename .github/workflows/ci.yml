@@ -45,6 +45,9 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Calibrate eval fixtures
+        run: npm run calibrate
+
       - name: Parity matrix
         run: npm run parity
 

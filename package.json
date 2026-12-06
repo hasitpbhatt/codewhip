@@ -38,6 +38,7 @@
     "lint": "oxlint src --deny-warnings",
     "test": "tsx --test src/*.test.ts src/*/*.test.ts",
     "bench": "tsx src/bench/cli.ts",
+    "calibrate": "node scripts/calibrate-tasks.mjs",
     "parity": "node scripts/parity.mjs",
     "immunity": "tsx src/immunity/cli.ts",
     "serve": "node dist/serve.js",

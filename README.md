@@ -119,7 +119,7 @@ One line each; the full contract for every item is in
 | hooks | `PreToolUse` can veto; `PostToolUse`/`Stop` observe. Only an assertion denies — a crash warns and proceeds |
 | compaction | long runs prune their own oldest tail instead of dying on the context ceiling, with a printed receipt |
 | `--continue` / `-r` | opt-in transcript resume, by name or id prefix; `--name`/`--tag`/`--fork-session` label and branch the file; nothing touches disk unless you arm it |
-| `eval` / `metrics` / `verdict` | 12 machine-graded fixture tasks and the bars they feed, so success is measured not claimed |
+| `eval` / `metrics` / `verdict` | 13 machine-graded fixture tasks and the bars they feed, so success is measured not claimed |
 
 ## Providers
 

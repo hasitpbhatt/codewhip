@@ -852,7 +852,7 @@ PR commenting is deliberately unwired in v1 — review the trail first.
 ## Measuring it: eval, metrics, verdict
 
 ```sh
-codewhip eval --free              # 12 fixture tasks, machine-graded, recorded to .codewhip/eval.jsonl
+codewhip eval --free              # 13 fixture tasks, machine-graded, recorded to .codewhip/eval.jsonl
 codewhip metrics                  # per-class bars: >=70% polish / >=50% implement (MET/NOT MET)
 codewhip verdict --auto e029e31f  # propose accepted/edited/reverted from checkpoints vs the tree
 ```

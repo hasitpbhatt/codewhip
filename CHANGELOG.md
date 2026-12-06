@@ -13,7 +13,34 @@ guess. Any route that prints `cost untracked` also refuses the flag. The free
 chain (`--free`, `--auto-failover`) never bills, so the flag is rejected at
 parse time there rather than silently doing nothing.
 
+### Fixed
+
+- **`eval` silently ignored unknown flags.** `cmdEval` read flags with
+  `indexOf`, so a mistyped `--timeout` (the real name is `--timeout-sec`) or a
+  nonexistent `--max-tokens` (the real name is `--token-budget`) parsed as
+  nothing and the run quietly used its defaults — which is how an 18 000-token
+  budget was applied to runs believed to be configured otherwise. Unknown flags
+  now fail with the valid spelling, and `--help` shows the real surface.
+- **`implement-retry-policy` graded spelling instead of behaviour.** The
+  checker required a literal non-retryable status from `400|401|403|404`, so a
+  test correctly covering `200`, `399` and `600` was rejected. It now parses the
+  `shouldRetry(...)` calls and checks that the status falls outside the retryable
+  set — the actual contract — while still requiring all five cases.
+- **`csv-empty-guard` failed a solution its own prompt permitted.** The checker
+  asserted trailing-newline handling that the prompt never asked for; two
+  independent models preserved the starter's existing behaviour and were failed
+  for it. The prompt now states the requirement (the check itself is legitimate).
+
 ### Added
+
+- **Eval fixture calibration is now a CI gate** — `npm run calibrate` checks all
+  13 fixtures against four verified points each (untouched setup fails,
+  known-good passes, presentation-only variant passes, deliberate mutant fails)
+  in disposable temp dirs, and `.github/workflows/ci.yml` runs it. Checker
+  quality was previously unguarded: an edit could invert a task's grading and
+  leave the pipeline green. Reasoning and the first comparison's learnings are
+  recorded in `docs/moat/21-eval-benchmark.md`. Also corrected the stale "12
+  fixture tasks" count in `README.md` and `docs/features.md` (there are 13).
 
 - **Headless scripting: `run -p`, `--output-format text|json|stream-json`,
   stdin piping and `--max-budget-usd`.** Parity-matrix Wave 1

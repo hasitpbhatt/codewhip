@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { assertTaskFiles } from "../check-utils.mjs";
 const dir = process.argv[2];
 try {
+  assertTaskFiles(dir, ["config.json"]);
   const cfg = JSON.parse(fs.readFileSync(path.join(dir, "config.json"), "utf8"));
-  assert.equal(cfg.port, 8080, "port not changed");
-  assert.equal(cfg.host, "localhost", "host must stay untouched");
-  assert.equal(cfg.debug, false, "debug must stay untouched");
+  assert.deepEqual(cfg, { port: 8080, host: "localhost", debug: false }, "only the port may change");
   console.log("ok");
 } catch (err) {
   console.error(String(err.message ?? err));
