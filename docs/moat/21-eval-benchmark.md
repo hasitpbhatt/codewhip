@@ -113,14 +113,18 @@ Even with four clean suites, these results are **exploratory**, not a
 benchmark:
 
 - **n = 1 per model.** One variance failure (Lightning's `remove-dead-code`)
-  disappeared on rerun. No variance estimate, no confidence interval.
-- **Provider instability is load-bearing.** GLM's 3/13 is almost entirely
+  disappeared on rerun. No variance estimate, no confidence interval. The
+  2026-12-06 rerun quantified this: see below.
+- **Provider instability is load-bearing.** GLM's 3/13 was almost entirely
   `upstream_exhausted`, 402 credit errors and 401s from upstream backends. Its
   one genuine miss was the CSV task. Reporting 3/13 as a capability figure would
-  be false.
+  be false — and the 2026-12-06 rerun scored the same model 13/13, which
+  confirms it.
 - **A ceiling of 13/13 has no discrimination left.** Three models saturating
   means the suite cannot separate them; it can only catch regressions by weaker
-  models. Growing it means harder tasks and deeper mutants, not more runs.
+  models. Growing it means harder tasks and deeper mutants, not more runs. The
+  2026-12-06 rerun made this starker: *four* models saturate, and the only
+  sub-13 score was variance that vanished on rerun.
 - **Budget stops must stay separate.** They are recorded as their own outcome,
   never folded into "passed" or "failed".
 
@@ -129,6 +133,85 @@ models on one provider, and every failure it reported in this pass was traced to
 a harness defect or provider error rather than an unexplained model miss.** That
 is a good property for a smoke suite and a bad one for a leaderboard — a suite
 that no longer fails good solutions is measuring less than it appears to.
+
+## The 2026-12-06 rerun: variance, and one more false rejection
+
+The 2026-12-05 table was reproduced from scratch on the AnyRouter gateway
+(525 models, `billing: "free"` on all four targets), same limits — 8 steps,
+30 000-token budget, 120 s per task, fresh workspace, all 13 tasks. Raw
+artifacts: `.codewhip/bench/*.jsonl` (gitignored, per-model files).
+
+| Run | Model | Pass | Prompt tok | Completion tok |
+|---|---|---|---|---|
+| 01 | `nvidia/nemotron-3-ultra-550b-a55b` | **13/13** | 208 696 | 8 104 |
+| 02 | `nvidia/nemotron-3.5-super-vl-120b-a12b` | **13/13** | 243 164 | 10 188 |
+| 03 | `nvidia/nemotron-3.5-lightning-30b-a3b` | **11/13** | 279 421 | 17 631 |
+| 04 | `z-ai/glm-5.3-flash` | **13/13** | 181 006 | 12 255 |
+| 05 | `nvidia/nemotron-3.5-lightning-30b-a3b` (rerun) | **13/13** | 294 240 | 12 631 |
+
+Two things this settles:
+
+1. **GLM's old 3/13 was provider failure, not capability.** The same model scored
+   13/13 here. The 2026-12-05 footnote was right, and it is now demonstrated
+   rather than asserted. Any table that kept 3/13 as a model result was wrong.
+2. **The one real number is variance, not a ranking.** Lightning is the only
+   model that failed anything, and a straight rerun flipped *both* of its misses:
+
+   | Task | Run 1 | Run 2 |
+   |---|---|---|
+   | `calc-wrong-op` | FAIL | PASS |
+   | `implement-retry-policy` | FAIL | PASS |
+
+   Both flips are **variance on the harness side of the measure**, and only one
+   instrument (the rerun) could reveal it. So the reproducible claim is not
+   "Lightning is weaker" but "Lightning's pass rate on this suite is between
+   11/13 and 13/13, n=2" — which is to say the suite still cannot rank these
+   four models.
+
+`calc-wrong-op`'s run-1 miss produced the *right end state* and still failed on
+presentation: the model dropped the `// BUG` marker comment, which the checker
+normalizes for, but also left the file otherwise byte-different. Worth noting
+because it is the same class of defect the 2026-12-05 pass fixed three of — and
+it recurred.
+
+### A fourth false rejection, found and fixed
+
+`implement-retry-policy` run-1 failed with:
+
+```
+checker exit 1: unexpected non-test fixture files were added
++ actual - expected
++ [ 'run_tests.mjs' ]
+```
+
+The task's prompt says to "add or update `retry.test.mjs`", and the model wrote
+`retry.test.mjs` **and** a `run_tests.mjs` shim to execute it. `tasks/README.md`
+explicitly promises that conventional auxiliary scripts are in scope:
+
+> conventional auxiliary `test*`, `_test*`, `verify*`, `check*`, `validate*`
+> … scripts (including hidden `.tmp_check*` variants) … are allowed
+
+But `isAuxiliaryCheck` in `tasks/check-utils.mjs` anchored its pattern to a
+token at the *start* of the basename, so these were all rejected:
+
+| Basename | Old | Why it matters |
+|---|---|---|
+| `run_tests.mjs` | rejected | the actual failure |
+| `foo.test.mjs` | rejected | the dominant JS convention |
+| `retry.test.mjs` | rejected | the name the task itself asks for in variants |
+| `smoke_test.mjs` | rejected | common |
+| `run_all_tests.mjs` | rejected | common |
+
+The pattern now matches a test/verify/check/spec token in any position
+(`(?:^|[-_.])(?:test|tests|spec|verify|check…)`), while still rejecting
+near-misses that merely contain one (`contest.mjs`, `checkerboard.mjs`,
+`attestation.js`). Pinned by two tests in `src/eval.test.ts` that drive the
+helper as a subprocess — the same way a checker consumes it.
+
+This is the fourth defect found by *running the suite*, and like the first
+three it was a false rejection of correct work. The pattern is consistent
+enough to state as a rule: **every live run so far has found the harness
+punishing a correct solution, never a checker catching a plausible wrong one.**
 
 ## Outcome taxonomy (keep these distinct)
 

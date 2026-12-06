@@ -15,6 +15,16 @@ parse time there rather than silently doing nothing.
 
 ### Fixed
 
+- **A fourth false rejection in the checker helper.** `isAuxiliaryCheck` in
+  `tasks/check-utils.mjs` anchored its pattern to a `test|verify|check|validate`
+  token at the *start* of the basename, so `run_tests.mjs`, `foo.test.mjs`,
+  `smoke_test.mjs` and `run_all_tests.mjs` were all treated as stray fixture
+  files. A live run failed a **correct** `implement-retry-policy` solution for
+  writing a `run_tests.mjs` shim — the exact behaviour `tasks/README.md`
+  promises is in scope. The token is now matched in any position, and
+  near-misses that merely contain one (`contest.mjs`, `checkerboard.mjs`,
+  `attestation.js`) are still rejected. Two subprocess-driven tests in
+  `src/eval.test.ts` pin both directions.
 - **`eval` silently ignored unknown flags.** `cmdEval` read flags with
   `indexOf`, so a mistyped `--timeout` (the real name is `--timeout-sec`) or a
   nonexistent `--max-tokens` (the real name is `--token-budget`) parsed as

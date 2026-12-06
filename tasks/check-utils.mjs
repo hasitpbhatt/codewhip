@@ -25,5 +25,16 @@ export function assertTaskFiles(dir, expected) {
 }
 
 function isAuxiliaryCheck(file) {
-  return /(?:^|\/)(?:(?:test|verify|check|validate)[-_a-z0-9]*|_test[-_a-z0-9]*|\.?tmp[-_]check[-_a-z0-9]*)\.(?:mjs|cjs|js|ts|py)$/i.test(file);
+  // A model that verifies its own work is doing the right thing, so the bar is
+  // "does this basename look like a test/verification script", not "does it
+  // start with one exact word". The old anchored pattern rejected the most
+  // common JS conventions -- `foo.test.mjs`, `run_tests.mjs`, `smoke_test.mjs`
+  // -- and failed a *correct* `implement-retry-policy` solution for writing
+  // one (found by a live run, 2026-12-06).
+  const base = file.split("/").pop() ?? "";
+  if (!/\.(?:mjs|cjs|js|ts|py)$/i.test(base)) return false;
+  if (/^\.?tmp[-_]check/i.test(base)) return true;
+  // Any test/verify/check/validate token, with or without `_test`/`.test`/
+  // `_spec` decoration (`run_tests`, `smoke_test`, `retry.test`, `test_x`).
+  return /(?:^|[-_.])(?:test|tests|testing|spec|verify|verifies|validation|check|checks)(?=$|[-_.])/i.test(base);
 }
