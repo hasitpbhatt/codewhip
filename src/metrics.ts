@@ -2,7 +2,7 @@ import { estimateCost } from "./router.js";
 import { listRules } from "./remember-store.js";
 import { readOutcomeRecords, type OutcomeRecord } from "./outcomes.js";
 import { readVerdictMap } from "./verdict.js";
-import { readEvalRecords, summarizeEval, type ClassScore } from "./eval-store.js";
+import { readEvalRecords, summarizeEval, renderUnmeasured, type ClassScore } from "./eval-store.js";
 import type { ProviderId } from "./provider.js";
 
 export type MetricsSummary = {
@@ -169,9 +169,14 @@ export function renderMetrics(s: MetricsSummary): string {
   if (s.eval !== undefined) {
     for (const [cls, score] of Object.entries(s.eval)) {
       if (score === null) continue;
+      const unmeasured = renderUnmeasured(score.unmeasured);
+      if (score.total === 0) {
+        lines.push(`  eval [${cls}]: unmeasured — no verdicts yet (${unmeasured}; excluded from the bar)`);
+        continue;
+      }
       const pct = Math.round((score.pass / score.total) * 100);
       const met = pct >= (cls === "polish" ? 70 : 50);
-      lines.push(`  eval [${cls}]: ${score.pass}/${score.total} tasks pass (${pct}%) — bar ${cls === "polish" ? "≥70%" : "≥50%"} ${met ? "MET" : "NOT MET"} (machine-graded, latest run per task)`);
+      lines.push(`  eval [${cls}]: ${score.pass}/${score.total} tasks pass (${pct}%) — bar ${cls === "polish" ? "≥70%" : "≥50%"} ${met ? "MET" : "NOT MET"} (machine-graded, latest run per task${unmeasured.length > 0 ? `; ${unmeasured} excluded as unmeasured` : ""})`);
     }
   } else if (s.runs > 0) {
     lines.push(`  eval: never run — codewhip eval measures the task-success bars against the fixture tasks`);

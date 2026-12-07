@@ -2,11 +2,12 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { spawnSync } from "node:child_process";
-import { agentLoop } from "./loop.js";
+import { agentLoop, type LoopResult } from "./loop.js";
 import { readOutcomeRecords, appendOutcome } from "./outcomes.js";
 import {
   appendEvalRecord,
   isEvalTaskClass,
+  type EvalOutcome,
   type EvalRecord,
   type EvalTaskClass,
 } from "./eval-store.js";
@@ -37,6 +38,27 @@ export type EvalTaskError = { name: string; error: string };
 export type ListedTasks = { tasks: EvalTask[]; errors: EvalTaskError[] };
 
 export const EVAL_TASKS_DIR = "tasks";
+
+/**
+ * Classify a finished run. The order is the whole point: a loop that was cut
+ * short never produced a verdict about the model, so an interrupted run must
+ * not be recorded as a behavioural miss even when the checker said no (it was
+ * grading half the work). Only a run that ended on its own — `complete`, or
+ * `max_steps` after exhausting its step budget — gets to be judged.
+ */
+export function classifyOutcome(
+  loop: Pick<LoopResult, "stopReason" | "error">,
+  checkerPass: boolean,
+  timedOut: boolean
+): EvalOutcome {
+  if (checkerPass) return "checker_pass";
+  if (timedOut || loop.stopReason === "cancelled") return "timeout";
+  if (loop.stopReason === "token_budget" || loop.stopReason === "cost_budget") return "budget_stop";
+  if (loop.stopReason === "max_steps") return "budget_stop";
+  if (loop.stopReason === "error") return "provider_error";
+  // complete / hook: the loop finished on its own and the checker rejected it.
+  return "checker_fail";
+}
 
 /** List fixture tasks under `tasksRoot` (a `task.json` per directory). */
 export function listEvalTasks(tasksRoot: string, only?: string): ListedTasks {
@@ -140,8 +162,13 @@ export async function runEval(opts: RunEvalOpts): Promise<RunEvalResult> {
     opts.onLog(
       rec.pass
         ? `   PASS ${rec.runId.slice(0, 8)} · ${rec.promptTokens}+${rec.completionTokens} tok · ${rec.steps} steps · ${(rec.durationMs / 1000).toFixed(1)}s`
-        : `   FAIL ${rec.runId.slice(0, 8)} · ${rec.reason ?? "checker failed"}`
+        : `   FAIL ${rec.runId.slice(0, 8)} [${rec.outcome ?? "?"}] · ${rec.reason ?? "checker failed"}`
     );
+    if (rec.pass === false && rec.outcome !== undefined && rec.outcome !== "checker_fail") {
+      // The receipt line above says FAIL; say out loud that it is not a result,
+      // because that is the number a reader of the summary will otherwise use.
+      opts.onLog(`   (not a model result: ${rec.outcome} means correctness unknown — excluded from the bar)`);
+    }
   }
   return { results, setupErrors: errors };
 }
@@ -151,7 +178,13 @@ async function runOneTask(task: EvalTask, opts: RunEvalOpts): Promise<TaskResult
   try {
     copyTree(path.join(task.dir, "setup"), temp);
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(new Error(`task timeout after ${opts.taskTimeoutMs}ms`)), opts.taskTimeoutMs);
+    // Our own clock, distinguished from an outside cancel: a task timeout is
+    // "correctness unknown", never evidence the model failed.
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      ctrl.abort(new Error(`task timeout after ${opts.taskTimeoutMs}ms`));
+    }, opts.taskTimeoutMs);
     let result;
     try {
       result = await agentLoop({
@@ -183,6 +216,7 @@ async function runOneTask(task: EvalTask, opts: RunEvalOpts): Promise<TaskResult
       ? null
       : `checker exit ${check.status ?? "signal"}: ${((check.stdout ?? "") + (check.stderr ?? "")).trim().slice(0, 300)}`;
     const reasons = [result.error, checkerReason].filter((x): x is string => typeof x === "string" && x.length > 0);
+    const outcome = classifyOutcome(result, pass, timedOut);
     // Merge the run's outcome rows into the host repo (runId ties them to
     // this eval row) before the temp dir — and its local audit trail — goes.
     for (const row of readOutcomeRecords(temp)) {
@@ -195,6 +229,7 @@ async function runOneTask(task: EvalTask, opts: RunEvalOpts): Promise<TaskResult
       task: task.name,
       class: task.class,
       pass,
+      outcome,
       runId: result.runId,
       provider: primary?.label ?? opts.provider,
       model: primary?.model ?? opts.model,

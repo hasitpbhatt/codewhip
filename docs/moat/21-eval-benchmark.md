@@ -125,8 +125,9 @@ benchmark:
   models. Growing it means harder tasks and deeper mutants, not more runs. The
   2026-12-06 rerun made this starker: *four* models saturate, and the only
   sub-13 score was variance that vanished on rerun.
-- **Budget stops must stay separate.** They are recorded as their own outcome,
-  never folded into "passed" or "failed".
+- **Budget stops must stay separate.** Recorded as `budget_stop`, which is
+  `pass: false` with `outcome` saying why. They are excluded from the bar rather
+  than counted as either outcome, and the exclusion is printed next to the rate.
 
 The honest claim: **the suite is a usable regression harness across four real
 models on one provider, and every failure it reported in this pass was traced to
@@ -230,14 +231,28 @@ Mixing these is how a benchmark lies to its operator:
 Only `checker_fail` is evidence about the model. Retrying `provider_error` is
 allowed, but only in a **fresh workspace** and with the original record kept.
 
-**Status: specified, not implemented.** `EvalRecord` still carries a single
-`boolean pass`, so a transport error, a budget stop and a behavioural miss are
-all recorded as `pass: false` — distinguishable only by reading `reason`. The
-2026-12-06 artifacts contain both kinds (two `token budget exhausted` rows, and
-the 2026-12-05 file had a `not_found` model error graded as a failure). Until
-the field exists, **filter on `reason` before quoting any pass rate from the raw
-files**, and treat this table as the intended contract rather than a description
-of current behaviour.
+**Status: implemented** (`src/eval-store.ts` + `src/eval.ts`, 2026-12-06).
+`EvalRecord.outcome` carries the taxonomy, `classifyOutcome` assigns it at
+write time, and `summarizeEval` computes each bar over **measured runs only**
+(`checker_pass` + `checker_fail`), reporting the excluded runs beside the rate
+instead of folding them into the denominator. The classification order is the
+load-bearing part: a run that was cut short (`token_budget`, `cost_budget`,
+`max_steps`, task timeout, cancel) is *never* graded as a behavioural miss,
+even when the checker said no — it was grading an incomplete workspace. Only a
+run that ended on its own may be judged as the model's result.
+
+Legacy rows written before the field existed carry no `outcome`; `outcomeOf`
+infers one from `reason`, deferring to `pass` first so a run that exhausted its
+budget *after* the checker accepted the work stays a pass. Inference is best
+effort and exists only so old files read back without rewriting history.
+
+A correction to what this section claimed while unimplemented: it said the
+2026-12-06 artifacts "contain both kinds". They do contain two
+`token budget exhausted` rows, but **both were passes** — the work had landed
+before the budget ran out, and neither distorted a rate. The grading error that
+actually mattered was in 2026-12-05, where a `not_found` model error was
+recorded as a failure. So the taxonomy's first real capture is that upstream
+error, not the budget rows.
 
 ## Rules for growing this
 

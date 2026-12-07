@@ -274,3 +274,19 @@ P1 — trust that spreads:
   policy ladder, per-run receipts and token/cost budgets keep their meaning.
   **Core only:** `src/goal.ts` exports `runGoalLoop` (21 tests, classified core).
   **Not yet:** CLI flags in `cmdRun`, `sessions.goal` field, `--interject` stdin wiring.
+
+- 2026-12-06 — **Eval records gain `outcome` (additive, `v` stays 1).**
+  `src/eval-store.ts` carries the outcome taxonomy `docs/moat/21-eval-benchmark.md`
+  specified: `checker_pass | checker_fail | budget_stop | timeout |
+  provider_error | aborted`, assigned at write time by `classifyOutcome` in
+  `src/eval.ts`. `pass` stays — the two are independent axes (a budget stop can
+  follow a completed job), and `outcomeOf` infers the field for legacy rows so
+  old files read back unchanged. The aggregation rule changes with it: the
+  polish/implement bars are now computed over **measured** runs
+  (`checker_pass` + `checker_fail`) and print the excluded runs beside the
+  rate. The reason is the one recorded all over this file — a benchmark that
+  scores a transport error as a model failure is not measuring the model. Also
+  fixed with it: a run cut short (budget, step cap, task timeout, cancel) is
+  never classified as a behavioural miss even when the checker said no, because
+  it was grading an incomplete workspace. `eval.jsonl` is not one of the frozen
+  schemas; `outcomes.jsonl` and `audit.log` are untouched.

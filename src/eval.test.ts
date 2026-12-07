@@ -5,8 +5,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { listEvalTasks, runEval } from "./eval.js";
-import { appendEvalRecord, readEvalRecords, summarizeEval, type EvalRecord } from "./eval-store.js";
+import { listEvalTasks, runEval, classifyOutcome } from "./eval.js";
+import { appendEvalRecord, outcomeOf, readEvalRecords, renderUnmeasured, summarizeEval, type EvalRecord } from "./eval-store.js";
 import { readOutcomeRecords } from "./outcomes.js";
 import { makeFakePort, textTurn, toolTurn } from "./testkit/fakePort.js";
 
@@ -66,6 +66,83 @@ describe("eval-store", () => {
     strictEqual(s.polish?.total, 2);
     strictEqual(s.implement?.pass, 1);
     strictEqual(s.implement?.total, 2);
+  });
+});
+
+describe("eval outcome taxonomy", () => {
+  const rec = (over: Partial<EvalRecord>): EvalRecord => ({
+    v: 1, ts: "2026-12-06T00:00:00.000Z", task: "t", class: "polish", pass: false,
+    runId: "r", provider: "p", model: "m", promptTokens: 0, completionTokens: 0,
+    steps: 1, failovers: 0, ...over,
+  });
+
+  it("a transport error is not a model failure", () => {
+    // The 2026-12-05 run graded a `not_found` model error as a plain failure;
+    // that is the exact lie this field exists to stop.
+    const rows = [rec({ task: "a", reason: "not_found: model does not exist" })];
+    const s = summarizeEval(rows);
+    strictEqual(s.polish?.total, 0, "unmeasured runs must not enter the denominator");
+    strictEqual(s.polish?.pass, 0);
+    strictEqual(s.polish?.unmeasured.provider_error, 1);
+  });
+
+  it("a budget stop is excluded from the rate, not counted as a fail", () => {
+    const s = summarizeEval([rec({ task: "a", reason: "token budget exhausted (30359/30000) — partial transcript kept" })]);
+    strictEqual(s.polish?.total, 0);
+    strictEqual(s.polish?.unmeasured.budget_stop, 1);
+  });
+
+  it("a budget stop AFTER the work landed stays a pass", () => {
+    // The 2026-12-06 super-vl row: budget exhausted, checker still accepted.
+    const r = rec({ task: "implement-slugify", class: "implement", pass: true, reason: "token budget exhausted (30359/30000) — partial transcript kept" });
+    strictEqual(outcomeOf(r), "checker_pass");
+    const s = summarizeEval([r]);
+    strictEqual(s.implement?.pass, 1);
+    strictEqual(s.implement?.total, 1);
+  });
+
+  it("an explicit outcome wins over reason inference", () => {
+    strictEqual(outcomeOf(rec({ outcome: "timeout", reason: "checker exit 1: nope" })), "timeout");
+    strictEqual(outcomeOf(rec({ outcome: "checker_fail", reason: "token budget exhausted" })), "checker_fail");
+  });
+
+  it("legacy rows without the field still classify", () => {
+    strictEqual(outcomeOf(rec({ reason: "checker exit 1: wrong output" })), "checker_fail");
+    strictEqual(outcomeOf(rec({ reason: "task timeout after 60000ms" })), "timeout");
+    strictEqual(outcomeOf(rec({ reason: "cost budget reached" })), "budget_stop");
+    strictEqual(outcomeOf(rec({ reason: undefined })), "checker_fail");
+  });
+
+  it("rates are computed over measured runs only, with the exclusion disclosed", () => {
+    const s = summarizeEval([
+      rec({ task: "a", pass: true, outcome: "checker_pass" }),
+      rec({ task: "b", pass: false, outcome: "checker_fail" }),
+      rec({ task: "c", pass: false, outcome: "provider_error" }),
+      rec({ task: "d", pass: false, outcome: "budget_stop" }),
+    ]);
+    strictEqual(s.polish?.total, 2);
+    strictEqual(s.polish?.pass, 1);
+    strictEqual(renderUnmeasured(s.polish!.unmeasured), "1 budget stop, 1 provider error");
+  });
+
+  it("a class with only unmeasured runs still renders, saying so", () => {
+    const s = summarizeEval([rec({ task: "a", class: "implement", outcome: "timeout" })]);
+    ok(s.implement !== null, "class must not vanish just because no verdict landed");
+    strictEqual(s.implement?.total, 0);
+    strictEqual(s.implement?.unmeasured.timeout, 1);
+  });
+
+  it("classifyOutcome never blames the model for an interrupted run", () => {
+    // A run cut short at 3 of 8 steps and graded on half the work is not a
+    // behavioural miss — the checker said no about an incomplete workspace.
+    strictEqual(classifyOutcome({ stopReason: "cancelled" }, false, true), "timeout");
+    strictEqual(classifyOutcome({ stopReason: "token_budget" }, false, false), "budget_stop");
+    strictEqual(classifyOutcome({ stopReason: "max_steps" }, false, false), "budget_stop");
+    strictEqual(classifyOutcome({ stopReason: "cost_budget" }, false, false), "budget_stop");
+    strictEqual(classifyOutcome({ stopReason: "error" }, false, false), "provider_error");
+    // A run that ended on its own and was rejected IS the model's result.
+    strictEqual(classifyOutcome({ stopReason: "complete" }, false, false), "checker_fail");
+    strictEqual(classifyOutcome({ stopReason: "max_steps" }, true, false), "checker_pass");
   });
 });
 
@@ -171,6 +248,7 @@ describe("runEval end-to-end (scripted model, no network)", () => {
       const r = results[0];
       ok(r !== undefined);
       strictEqual(r.pass, true, `expected pass, reason: ${r.reason ?? "(none)"}`);
+      strictEqual(r.outcome, "checker_pass");
       strictEqual(r.task, "config-port");
       strictEqual(r.class, "polish");
       // eval.jsonl landed on the host…
@@ -207,8 +285,10 @@ describe("runEval end-to-end (scripted model, no network)", () => {
       const r = results[0];
       ok(r !== undefined);
       strictEqual(r.pass, false);
+      strictEqual(r.outcome, "checker_fail", "a run that finished on its own and was rejected is the model's result");
       ok(r.reason !== undefined && r.reason.includes("checker exit"), r.reason ?? "(no reason)");
       ok(readEvalRecords(host)[0]?.pass === false);
+      strictEqual(readEvalRecords(host)[0]?.outcome, "checker_fail", "the field must survive the round-trip to disk");
     } finally {
       fs.rmSync(host, { recursive: true, force: true });
     }

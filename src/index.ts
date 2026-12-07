@@ -35,7 +35,7 @@ import { renderMetrics, summarizeCwd } from "./metrics.js";
 import { DEFAULT_COMPACT_TOKENS } from "./compact.js";
 import { NOOP_DEBUG, openDebug, rejectDebugPath } from "./debug.js";
 import { EVAL_TASKS_DIR, listEvalTasks, runEval } from "./eval.js";
-import { readEvalRecords, summarizeEval } from "./eval-store.js";
+import { readEvalRecords, renderUnmeasured, summarizeEval } from "./eval-store.js";
 import { appendPromotedDeny, declineCandidates, loadPromotedDenies, policyMdPath } from "./policy-store.js";
 import { BUILTIN_AGENTS, CHILD_MAX_STEPS_CAP, listAgentsWithErrors, mainThreadTurn, parseAgentsJson, type AgentDef } from "./subagents.js";
 import { notEnabledMessage, unconsentedAgentModels } from "./agent-consent.js";
@@ -2336,9 +2336,14 @@ async function cmdEval(args: string[]): Promise<void> {
   const barFor = (cls: string): string => (cls === "polish" ? "≥70%" : "≥50%");
   for (const [cls, score] of Object.entries(allTime)) {
     if (score === null) continue;
+    const unmeasured = renderUnmeasured(score.unmeasured);
+    if (score.total === 0) {
+      console.log(`eval bar [${cls}]: unmeasured — no verdicts yet (${unmeasured}; excluded from the bar)`);
+      continue;
+    }
     const pct = Math.round((score.pass / score.total) * 100);
     const met = pct >= (cls === "polish" ? 70 : 50);
-    console.log(`eval bar [${cls}]: ${score.pass}/${score.total} pass (${pct}%) — bar ${barFor(cls)} ${met ? "MET" : "NOT MET"} (latest run per task wins)`);
+    console.log(`eval bar [${cls}]: ${score.pass}/${score.total} pass (${pct}%) — bar ${barFor(cls)} ${met ? "MET" : "NOT MET"} (latest run per task wins${unmeasured.length > 0 ? `; ${unmeasured} excluded as unmeasured` : ""})`);
   }
   console.log("eval: history in .codewhip/eval.jsonl — codewhip metrics folds it into the task-success bars.");
   if (passed < results.length) process.exitCode = 1;

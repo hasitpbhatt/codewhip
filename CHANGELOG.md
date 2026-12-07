@@ -15,6 +15,20 @@ parse time there rather than silently doing nothing.
 
 ### Fixed
 
+- **Eval records could not tell a model miss from a harness failure.** Every
+  non-pass was one `boolean`, so a transport error, a budget stop and a real
+  behavioural miss were indistinguishable without reading `reason` prose. The
+  2026-12-05 run graded a `not_found` model error as a failure, and the
+  2026-12-06 artifacts contain budget stops that readers had to filter by hand.
+  `EvalRecord.outcome` now carries the documented taxonomy (`checker_pass`,
+  `checker_fail`, `budget_stop`, `timeout`, `provider_error`, `aborted`), and
+  `summarizeEval` computes the polish/implement bars over **measured runs
+  only**, printing the excluded runs beside the rate rather than silently
+  dropping or mis-scoring them. A run that was cut short is never recorded as a
+  behavioural miss, even when the checker said no — it was grading an
+  incomplete workspace. Legacy rows without the field are inferred from
+  `reason`, deferring to `pass` so a budget stop that happened *after* the work
+  landed stays a pass (both Dec-6 budget rows were exactly that).
 - **A fourth false rejection in the checker helper.** `isAuxiliaryCheck` in
   `tasks/check-utils.mjs` anchored its pattern to a `test|verify|check|validate`
   token at the *start* of the basename, so `run_tests.mjs`, `foo.test.mjs`,
