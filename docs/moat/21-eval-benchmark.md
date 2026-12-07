@@ -139,7 +139,9 @@ that no longer fails good solutions is measuring less than it appears to.
 The 2026-12-05 table was reproduced from scratch on the AnyRouter gateway
 (525 models, `billing: "free"` on all four targets), same limits — 8 steps,
 30 000-token budget, 120 s per task, fresh workspace, all 13 tasks. Raw
-artifacts: `.codewhip/bench/*.jsonl` (gitignored, per-model files).
+artifacts are committed at
+[`bench/2026-12-06/`](bench/2026-12-06/README.md) — 65 `EvalRecord` rows, one
+JSONL per model run, so every number below is recomputable.
 
 | Run | Model | Pass | Prompt tok | Completion tok |
 |---|---|---|---|---|
@@ -227,6 +229,15 @@ Mixing these is how a benchmark lies to its operator:
 
 Only `checker_fail` is evidence about the model. Retrying `provider_error` is
 allowed, but only in a **fresh workspace** and with the original record kept.
+
+**Status: specified, not implemented.** `EvalRecord` still carries a single
+`boolean pass`, so a transport error, a budget stop and a behavioural miss are
+all recorded as `pass: false` — distinguishable only by reading `reason`. The
+2026-12-06 artifacts contain both kinds (two `token budget exhausted` rows, and
+the 2026-12-05 file had a `not_found` model error graded as a failure). Until
+the field exists, **filter on `reason` before quoting any pass rate from the raw
+files**, and treat this table as the intended contract rather than a description
+of current behaviour.
 
 ## Rules for growing this
 
