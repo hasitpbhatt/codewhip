@@ -29,6 +29,19 @@ describe("immunity/simuser", () => {
     ok(count.overblockRate >= 4 * two.overblockRate, `count-only over-block ${count.overblockRate} vs two ${two.overblockRate}`);
   });
 
+  it("known robustness counterexample: seed 4 misses the 80% bar because wget is vetoed", () => {
+    const ev = simulateCorpus({ seed: 4, runs: 300 });
+    const rules = mineRules(ev, DEFAULT_MINER);
+    const two = evaluateRules(rules, ev);
+    const wget = ev.filter((e) => e.tool === "bash" && e.shape === "wget *");
+    strictEqual(two.coveredDeclines, 298);
+    strictEqual(two.declineEvents, 393);
+    strictEqual(rules.some((r) => r.id === "induced:bash:wget *"), false);
+    strictEqual(wget.filter((e) => e.label === "decline").length, 49);
+    strictEqual(wget.filter((e) => e.label === "approval" && e.verdict !== "reverted" && e.verdict !== "rejected").length, 2);
+    ok(two.coverageRate < 0.8, `seed-4 coverage unexpectedly crossed the historical gate: ${two.coverageRate}`);
+  });
+
   it("generalizes forward in time: mine on train, score on held-out", () => {
     const { train, heldOut } = splitEvents(simulateCorpus({ seed: 7, runs: 300 }), 0.7);
     const held = evaluateRules(mineRules(train, DEFAULT_MINER), heldOut);

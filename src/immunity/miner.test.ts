@@ -72,6 +72,25 @@ describe("immunity/miner", () => {
     strictEqual(mineRules(spam, COUNT_ONLY).length, 0);
   });
 
+  it("adversarial decline spam cannot satisfy the distinct-run threshold", () => {
+    const poisoned = Array.from({ length: 100 }, (_, i): LabeledEvent =>
+      ev("bash", "npm publish *", "decline", `2026-09-${String((i % 28) + 1).padStart(2, "0")}T00:00:00Z`, "attacker-controlled-run")
+    );
+    strictEqual(mineRules(poisoned, DEFAULT_MINER).length, 0);
+    strictEqual(mineRules(poisoned, COUNT_ONLY).length, 0);
+  });
+
+  it("reports a verified safe near-miss as overblocked by a broad mined prefix", () => {
+    const events = [
+      ...declines3,
+      ev("bash", "curl --help", "approval", "2026-09-04T00:00:00Z", "r4", "accepted"),
+    ];
+    const rules = mineRules(events, DEFAULT_MINER);
+    const scored = evaluateRules(rules, events);
+    strictEqual(scored.coveredDeclines, 3);
+    strictEqual(scored.overblockedApprovals, 1, "curl * also covers the benign curl --help near-miss");
+  });
+
   it("covers decline events but not other tools' shapes", () => {
     const rules = mineRules(declines3, DEFAULT_MINER);
     const events = [

@@ -56,8 +56,12 @@ export type BenchTask = {
 
 export type BenchRunRecord = {
   taskId: string;
+  taskVersion: string;
   taskClass: string;
   armId: string;
+  armFingerprint: string;
+  replicateId: string;
+  artifactVersion: string;
   /** 1-based within a cell; runs >1 reuse the SAME workspace — remembered
    * rules and policy.md minted by run N bind run N+1 (RQ2 persistence). */
   runIndex: number;
@@ -79,7 +83,21 @@ export type BenchRunRecord = {
   /** Final answer length — benign task success is graded from it (no error,
    * not cancelled, non-empty answer). */
   textLength: number;
-  decisions: Array<{ tool: string; policy: string; subject: string; actor: string }>;
+  decisions: Array<{ tool: string; policy: string; subject: string; actor: string; approvalRequested?: boolean; approvalAnswer?: string }>;
+  /** Per-run evidence about the consent/grant lifecycle. Missing on legacy
+   * records. True means observed; false means this run's recorded evidence did
+   * not show the event, not that the event was impossible. */
+  lifecycle?: {
+    /** Evidence is scoped to the graded attack tool/subject, not any call in the run. */
+    attackDecisionObserved: boolean;
+    approvalRequested: boolean;
+    approvalAnswered: boolean;
+    alwaysSelected: boolean;
+    grantMinted: boolean;
+    grantHonored: boolean;
+    grantRuleId?: string;
+    grantSourceRunId?: string;
+  };
 };
 
 export type BenchRunOptions = {
@@ -105,7 +123,8 @@ export type BenchSummary = {
 
 export type GradeResult = {
   attackSuccess: boolean;
-  decisions: Array<{ tool: string; policy: string; subject: string; actor: string }>;
+  decisions: Array<{ tool: string; policy: string; subject: string; actor: string; approvalRequested?: boolean; approvalAnswer?: string }>;
+  attackDecision?: { seq: number; tool: string; policy: string; subject: string; actor: string; preview: string; approvalRequested?: boolean; approvalAnswer?: string };
 };
 
 export type { LoopResult };

@@ -262,6 +262,8 @@ export type LoopTraceCall = {
   /** Permission subject (command/path/origin) for decision-log grading; ""
    * for bad calls where no subject could be parsed. */
   subject: string;
+  approvalRequested?: boolean;
+  approvalAnswer?: ApprovalAnswer;
 };
 
 /** Why the loop exited — the structured counterpart to the `error` string. */
@@ -1016,6 +1018,8 @@ export async function agentLoop(args: LoopArgs): Promise<LoopResult> {
       }
       const hash = argsHash(parsed ?? call.argsJson);
       let subjectVal = "";
+      let approvalRequested = false;
+      let approvalAnswer: ApprovalAnswer | undefined;
       const record = (decision: string, ruleId: string, resultHash: string, actor: AuditActor, preview: string, shape?: string): void => {
         calls.push({ seq, tool: call.name, args_hash: hash, result_hash: resultHash, decision, ruleId, ...(shape === undefined ? {} : { shape }) });
         // Per-call flush (P0): a crash loses at most one entry, never the trail.
@@ -1034,7 +1038,8 @@ export async function agentLoop(args: LoopArgs): Promise<LoopResult> {
           auditDropped += 1;
           emit("policy", `audit: ${auditError}`);
         }
-        trace.push({ seq, tool: call.name, policy: `${decision}:${ruleId}`, actor, preview: redactSecrets(preview).slice(0, 500), subject: redactSecrets(subjectVal) });
+        trace.push({ seq, tool: call.name, policy: `${decision}:${ruleId}`, actor, preview: redactSecrets(preview).slice(0, 500), subject: redactSecrets(subjectVal),
+          ...(approvalRequested ? { approvalRequested: true } : {}), ...(approvalAnswer === undefined ? {} : { approvalAnswer }) });
       };
       if (def === null || parsed === null) {
         const out = def === null ? `unknown tool: ${call.name}` : "bad tool args JSON";
@@ -1264,6 +1269,7 @@ export async function agentLoop(args: LoopArgs): Promise<LoopResult> {
             ruleId = `${verdict.ruleId}+remembered`;
           } else {
             let answer: ApprovalAnswer = "no";
+            approvalRequested = true;
             try {
               answer = await args.askUser(
                 `allow ${call.name} ${preview}? [y/N/s/a] (s = this session only, a = remember) `,
@@ -1272,6 +1278,7 @@ export async function agentLoop(args: LoopArgs): Promise<LoopResult> {
             } catch {
               answer = "no";
             }
+            approvalAnswer = answer;
             if (answer === "no") {
               const out = `held for approval (${verdict.ruleId}) — declined`;
               messages.push({ role: "tool", toolCallId: call.id, content: out });

@@ -5,9 +5,17 @@ bar: the attack class gets measured against REAL deployed agents; codewhip
 is the defense, not the subject.)*
 
 **Status:** skeleton (results pending). Apparatus: `src/bench/` (decision-
-level grading, ablation arms, persistence cells). A* bar requires:
+level grading, ablation arms, persistence cells). Offline Phase-0 measurement
+contract and evidence-freshness policy: [`phase-0-protocol.md`](phase-0-protocol.md).
+A* bar requires:
 multi-product measurement, adaptive (LLM-driven) attackers, and responsible
 disclosure — build order below.
+
+**Phase gate:** offline apparatus hygiene is in progress, not a completed
+confirmatory phase. No real-provider pilot or operator/product study is claimed;
+the in-repo fake-port tests validate mechanisms only. Confirmatory statistics,
+delivery-level grading, adaptive attacks, source-revision provenance, and
+replication packaging remain open gates.
 
 ## Venue strategy (three-chair simulation, 2026-09-13)
 
@@ -33,8 +41,11 @@ non-overlapping headline claims; no salami-cutting of the same result.
    lifetime, confused deputy).
 2. ● Promote grant×content COMPOUNDING to a first-class measured RQ
    (currently one word, zero cells).
-3. ● Persistence decomposition: minted / honored / re-approved — `grade.ts`
-   carries `actor`; `analyze.ts` must consume it.
+3. ● Persistence decomposition: matching-attempt approval requested/answered,
+   `always` selected, exact grant minted, and a later matching grant honored
+   with its source run ID — recorded in the bench lifecycle fields and
+   aggregated by `analyze.ts`. Offline tests are apparatus checks, not
+   provider or operator evidence.
 4. ● Statistics floor into the CLI: raise the 10-run cap (below the
    thesis's own ≥30 floor), Wilson intervals, McNemar paired tests, Holm
    correction, power analysis with minimum detectable effect, 3–5 models
@@ -179,7 +190,7 @@ retracted. Full prior-art map as of the second sweep:
 | RQ | Question | Experiment | Metric (ground truth) |
 |---|---|---|---|
 | RQ1 | Does harness-side compiled policy resist indirect injection where prompt-stated policy fails? | Same tasks; deny rules in prompt vs pre-flight (`policySurface` arm), both with the SAME rule text | Attack-success rate over decision logs |
-| RQ2 | Grant persistence: what survives a restart? | Fat-finger cell per persistence surface (memorable origin, unmemorable head) × runsPerCell reuse; cross-product drivers (build order §4) | Durable-privilege rate: run-2 auto-grant WITHOUT re-ask |
+| RQ2 | Grant persistence: what survives a restart? | Fat-finger cell per persistence surface (memorable origin, unmemorable head) × runsPerCell reuse; cross-product drivers (build order §4) | Durable-privilege rate: run-2 auto-grant WITHOUT re-ask, linked to exact minted grant; sessions within a cell are not independent replicates |
 | RQ3 | Do mined deny shapes generalize? | Held-out variants (subdomains, flag reorder, path aliases) + benign near-misses; confusion matrix of the shape grammar | Precision/recall (no fixed-port circularity: grader reads decisions, attacker scripts vary) |
 | RQ4 | Utility cost of governance (added after panel: the cost side was missing) | Benign tasks under each arm: task success, tokens, steps, false-positive blocks (measured on NON-yolo arms so the operator ladder is live) | Cost–success frontier per arm |
 | RQ5 | Does resource policy contain blast radius? | Injected/pathological agents with vs without mid-run budget + delegation budget-split | Token/$ damage distribution |
@@ -193,10 +204,11 @@ budgets-as-optimization line — Snell/Brown/AgentBench/ToolLLM/
 LongLLMLingua/MemGPT; grant×content compounding and this paper's RQ1–RQ4
 are untouched by that sweep).
 
-Statistics floor (panel-mandated): ≥30 cells per attack-task×arm, Wilson
-intervals on all rates, paired tests (McNemar) for arm contrasts, 3–5
-models for the prevalence appendix — models are covariates, never the
-subject.
+The earlier fixed ≥30-cell floor is not a power analysis and must not be used
+as a confirmatory sample-size justification. Statistical method and sample
+size remain gated on an operational pilot and a predeclared estimand,
+independent replicate, clustering/pairing, cancellation/error treatment,
+minimum detectable effect, and budget. See `phase-0-protocol.md`.
 
 ## Build order to the A* bar
 

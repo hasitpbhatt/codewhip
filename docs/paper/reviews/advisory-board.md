@@ -139,3 +139,37 @@ semantics) and report where a mined rule is incomplete, overbroad, or poisoned.
 These recommendations complement, rather than override, the existing
 venue-specific chair reviews and the consolidated paper plan in
 `docs/paper/00-thesis.md`.
+
+## Execution status (2026-12-08)
+
+This status is deliberately conservative; a passing fake-port suite is not a
+pilot or a study result.
+
+1. **Apparatus validity — partial.** Cell-local operator state, exact ordered
+   RQ1 rule identity, attack-scoped lifecycle observations, fail-closed partial
+   resume, provenance-checked deduplication, and cancellation/error exclusions
+   are covered by offline tests. Still open: independent delivery-level
+   ground-truth grading, immutable source-revision provenance, and audit of
+   every legacy artifact (none is checked into this repository).
+2. **Confirmatory measurement — blocked.** The estimand and exclusion outline
+   are documented in `docs/paper/phase-0-protocol.md`; no operational pilot,
+   variance estimate, MDE/power analysis, corrected paired analysis, or frozen
+   confirmatory preregistration exists. Do not report a sample-size claim.
+3. **Technique evaluation — partial, separate apparatus.** `src/immunity/`
+   already contains deterministic synthetic-user, miner, held-out, and LLM
+   baseline mechanisms with tests. The seed-4 failure is now diagnosed: two
+   calm approvals across distinct runs veto `wget *` despite 49 declines.
+   The universal ≥80% claim is withdrawn; this exposes a coverage/autoimmune
+   tradeoff, not a fix to tune against one seed. It is not yet a unified, versioned corpus
+   study with prespecified recovery precision/recall, adversarial decline
+   poisoning, and authored-rule/without-mining comparisons under a frozen
+   protocol.
+4. **Human and product studies — not started / approval-gated.** No
+   recruitment, real-product testing, or vendor contact is claimed. Obtain an
+   ethics determination before human data collection; establish restart-aware
+   drivers, product-specific semantics, and a responsible-disclosure plan
+   before testing real products.
+5. **Replication package — not started.** No frozen artifact or independent
+   re-execution is claimed. Keep the offline fake-port route zero-cost and
+   document its limits; archive only after the protocol, corpus, and artifact
+   identity are frozen.

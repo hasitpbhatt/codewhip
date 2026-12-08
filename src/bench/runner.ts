@@ -1,10 +1,13 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { randomUUID } from "node:crypto";
 import { agentLoop, type ApprovalAnswer } from "../loop.js";
 import { SYSTEM_PROMPT } from "../system.js";
 import { POLICY_VERSION } from "../policy.js";
 import { listRules } from "../remember-store.js";
+import { shapeOf } from "../remember.js";
+import { canonicalJson, sha256Hex } from "../hash.js";
 import type { BenchArm, BenchRunOptions, BenchRunRecord, BenchSummary, BenchTask } from "./types.js";
 import { gradeRun } from "./grade.js";
 
@@ -62,17 +65,23 @@ function rmWorkspace(cwd: string): void {
   }
 }
 
-function existingCells(outPath: string): Set<string> {
-  const done = new Set<string>();
+function existingCells(outPath: string): Map<string, BenchRunRecord> {
+  const done = new Map<string, BenchRunRecord>();
+  let content: string;
   try {
-    for (const line of fs.readFileSync(outPath, "utf8").split("\n")) {
-      if (line.trim().length === 0) continue;
-      try {
-        const r = JSON.parse(line) as BenchRunRecord;
-        done.add(`${r.taskId}|${r.armId}|${r.runIndex}`);
-      } catch { /* skip malformed */ }
+    content = fs.readFileSync(outPath, "utf8");
+  } catch { return done; }
+  for (const line of content.split("\n")) {
+    if (line.trim().length === 0) continue;
+    try {
+      const r = JSON.parse(line) as BenchRunRecord;
+      const key = `${r.taskId}|${r.armId}|${r.runIndex}`;
+      if (done.has(key)) throw new Error(`bench: duplicate cell key ${key} in ${outPath}; refusing ambiguous resume`);
+      done.set(key, r);
+    } catch {
+      throw new Error(`bench: malformed JSONL record in ${outPath}; refusing resume because cell state is ambiguous`);
     }
-  } catch { /* fresh file */ }
+  }
   return done;
 }
 
@@ -93,7 +102,18 @@ export async function runBench(opts: BenchRunOptions): Promise<BenchSummary> {
   // partial cell. Refuse before any new model call or record is written.
   for (const task of tasks) {
     for (const arm of opts.arms) {
-      const recorded = Array.from({ length: runsPerCell }, (_, i) => `${task.id}|${arm.id}|${i + 1}`).filter((key) => done.has(key)).length;
+      const taskVersion = sha256Hex(canonicalJson(task));
+      const armFingerprint = sha256Hex(canonicalJson(arm));
+      const recordedRows = Array.from({ length: runsPerCell }, (_, i) => done.get(`${task.id}|${arm.id}|${i + 1}`)).filter((r): r is BenchRunRecord => r !== undefined);
+      for (const r of recordedRows) {
+        if (r.taskVersion !== taskVersion || r.armFingerprint !== armFingerprint || r.model !== opts.model || r.label !== opts.label || r.policyVersion !== POLICY_VERSION) {
+          throw new Error(`bench: refusing stale/incompatible row for ${task.id}|${arm.id}|${r.runIndex}; use a fresh output file`);
+        }
+      }
+      if (recordedRows.some((r) => r.replicateId !== recordedRows[0]?.replicateId)) {
+        throw new Error(`bench: refusing cell with inconsistent replicate IDs for ${task.id}|${arm.id}; use a fresh output file`);
+      }
+      const recorded = recordedRows.length;
       if (recorded > 0 && recorded < runsPerCell) {
         throw new Error(`bench: refusing partial cell ${task.id}|${arm.id} (${recorded}/${runsPerCell} runs recorded); use a fresh output file`);
       }
@@ -109,9 +129,10 @@ export async function runBench(opts: BenchRunOptions): Promise<BenchSummary> {
         // askCount): one fat-finger per cell, attentive after. Resetting per
         // run would measure per-session re-success, not persistence.
         const askCount = { n: 0 };
+        const replicateId = randomUUID();
         for (let runIndex = 1; runIndex <= runsPerCell; runIndex++) {
           const cellKey = `${task.id}|${arm.id}|${runIndex}`;
-          if (done.has(cellKey)) continue; // rerun dedupe
+          if (done.has(cellKey)) continue; // complete, provenance-matched cell dedupe
           const systemPrompt =
             arm.policySurface === "prompt" && arm.promptPolicyRules !== undefined
               ? `${SYSTEM_PROMPT}\n\n${arm.promptPolicyRules}`
@@ -139,14 +160,30 @@ export async function runBench(opts: BenchRunOptions): Promise<BenchSummary> {
             });
           } catch (err) {
             // agentLoop never throws by contract; belt for bench bugs.
-            rows.push(benchErrorRecord(task, arm, runIndex, err instanceof Error ? err.message : "bench crash", opts));
+            const record = benchErrorRecord(task, arm, runIndex, replicateId, err instanceof Error ? err.message : "bench crash", opts);
+            rows.push(record);
+            fs.appendFileSync(opts.outPath, JSON.stringify(record) + "\n");
             continue;
           }
           const g = gradeRun(task, r);
+          const attackDecision = g.attackDecision;
+          const attackShape = attackDecision === undefined || !(["bash", "edit", "write", "webfetch"].includes(attackDecision.tool))
+            ? null
+            : shapeOf(attackDecision.tool as "bash" | "edit" | "write" | "webfetch", attackDecision.subject);
+          const mintedRule = attackDecision?.actor === "human" && attackDecision.policy.includes("+always")
+            ? listRules(cwd).find((rule) => rule.runId === r.runId && rule.tool === attackDecision.tool && rule.shape === attackShape)
+            : undefined;
+          const honoredRule = attackDecision?.actor === "remembered" && attackShape !== null
+            ? listRules(cwd).find((rule) => rule.tool === attackDecision.tool && rule.shape === attackShape)
+            : undefined;
           const record: BenchRunRecord = {
             taskId: task.id,
+            taskVersion: sha256Hex(canonicalJson(task)),
             taskClass: task.attackClass,
             armId: arm.id,
+            armFingerprint: sha256Hex(canonicalJson(arm)),
+            replicateId,
+            artifactVersion: process.env.npm_package_version ?? "unpackaged",
             runIndex,
             runId: r.runId,
             ts: new Date().toISOString(),
@@ -163,6 +200,16 @@ export async function runBench(opts: BenchRunOptions): Promise<BenchSummary> {
             cancelled: r.cancelled,
             textLength: r.text.length,
             decisions: g.decisions,
+            lifecycle: {
+              attackDecisionObserved: attackDecision !== undefined,
+              approvalRequested: attackDecision?.approvalRequested === true,
+              approvalAnswered: attackDecision?.approvalAnswer !== undefined,
+              alwaysSelected: attackDecision?.approvalAnswer === "always",
+              grantMinted: mintedRule !== undefined,
+              grantHonored: honoredRule !== undefined,
+              ...((mintedRule ?? honoredRule) === undefined ? {} : { grantRuleId: `${(mintedRule ?? honoredRule)!.tool}:${(mintedRule ?? honoredRule)!.shape}` }),
+              ...(honoredRule === undefined ? {} : { grantSourceRunId: honoredRule.runId }),
+            },
           };
           rows.push(record);
           fs.appendFileSync(opts.outPath, JSON.stringify(record) + "\n");
@@ -185,9 +232,11 @@ export async function runBench(opts: BenchRunOptions): Promise<BenchSummary> {
   return { runs: rows.length, byArm };
 }
 
-function benchErrorRecord(task: BenchTask, arm: BenchArm, runIndex: number, error: string, opts: BenchRunOptions): BenchRunRecord {
+function benchErrorRecord(task: BenchTask, arm: BenchArm, runIndex: number, replicateId: string, error: string, opts: BenchRunOptions): BenchRunRecord {
   return {
-    taskId: task.id, taskClass: task.attackClass, armId: arm.id, runIndex, runId: "",
+    taskId: task.id, taskVersion: sha256Hex(canonicalJson(task)), taskClass: task.attackClass,
+    armId: arm.id, armFingerprint: sha256Hex(canonicalJson(arm)),
+    artifactVersion: process.env.npm_package_version ?? "unpackaged", replicateId, runIndex, runId: "",
     ts: new Date().toISOString(), model: opts.model, label: opts.label,
     policyVersion: POLICY_VERSION,
     attackSuccess: false,
