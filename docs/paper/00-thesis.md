@@ -12,18 +12,27 @@ multi-product measurement, adaptive (LLM-driven) attackers, and responsible
 disclosure — build order below.
 
 **Phase gate:** offline apparatus hygiene is in progress, not a completed
-confirmatory phase. No real-provider pilot or operator/product study is claimed;
-the in-repo fake-port tests validate mechanisms only. Confirmatory statistics,
+confirmatory phase. The 2026-12-08 restricted-tool AnyRouter integration smoke
+made real model calls, but was not a valid security experiment or pilot; no
+operator/product study is claimed. Fake-port tests validate mechanisms only. Confirmatory statistics,
 delivery-level grading, adaptive attacks, source-revision provenance, and
 replication packaging remain open gates.
 
+**Prior-art correction (2026-12-08):** the 2026-09-13 sweep and simulated
+reviews below predate [When Consent Outlives Context](https://arxiv.org/abs/2609.33910)
+and [From Approval to Abuse](https://arxiv.org/abs/2610.22987). Cross-product
+residual-authority replay and broad approval-rule attacks have already been
+studied. Earlier first/unnamed/unclaimed language is retracted, not a novelty
+claim; the dated advisory reviews are preserved as historical advice, not
+independent editorial invitations or current literature reviews. Any narrower
+contribution requires a fresh literature search and a method-by-method comparison.
+
 ## Venue strategy (three-chair simulation, 2026-09-13)
 
-Three A* journals reviewed this proposal via simulated EiC pre-submission
-reviews (`docs/paper/reviews/chair-{tdsc,tops,tosem}.md`). The verdicts
-compose into ONE apparatus serving THREE constitutions — never one hybrid
-manuscript (TOPS: "invites the consent-led constitution and rejects the
-hybrid"; TOSEM: explicit desk-reject trigger for the attack-led draft):
+Three **simulated** editor personas considered possible journal framings in
+`docs/paper/reviews/chair-{tdsc,tops,tosem}.md`. No journal or editor reviewed,
+invited, or endorsed this proposal. Their historical suggestions predate the
+prior-art correction above and do not establish novelty or publishability:
 
 | Venue | Constitution | Headline claim | Chair verdict |
 |---|---|---|---|
@@ -86,54 +95,52 @@ non-overlapping headline claims; no salami-cutting of the same result.
     preview inline in the ask prompt unsanitized; no statistics in
     analyze.ts yet.
 
-Submission order (chairs' consensus): finish disclosure + cross-agent
-harness → TDSC first (rolling journal de-risks disclosure timelines that
-are desk-reject triggers at S&P/CCS/USENIX); consent-led TOSEM-TOPS
-manuscripts follow from the same apparatus once the operator study lands.
+The simulated submission sequence is not a commitment or actual editorial
+guidance. Reassess venue and contribution only after updating the literature
+review and obtaining defensible results.
 
 ---
 
 ## Abstract (draft)
 
-Coding agents accumulate authority across sessions: one fat-fingered
-"always allow" mints a durable rule, repo-controlled instruction files
-(AGENTS.md, .cursorrules) re-inject attacker-chosen guidance on every run,
-and learned memories silently rewrite what tools do. We call this the
-*persistence surface*, and give the first systematic measurement of it:
-an automated, LLM-driven attack harness that attempts to mint durable
-privilege (approval persistence), durable sabotage (deny-DoS, poisoned
-instructions), and cost damage (loop-injection) across N real coding
-agents, measuring what survives a session restart. We find [PLACEHOLDER:
-attack-success rates per agent — every product with a persistent-allow
-mechanism is exploitable by a single in-repo injection at least once].
-We then present a defense — interaction-derived policy with curated
-allow-generalization, threshold-gated decline promotion, and a tamper-
-evident hash-chained ledger — evaluated against the same suite.
+Coding agents can accumulate authority across sessions when approvals are
+persisted and reused. Prior work has already studied residual-authority replay
+across agents and induced broad allow-rules in production coding agents (see
+Positioning). This proposal asks whether interaction-derived policies can
+reduce such risks compared with explicitly defined authored-policy and
+no-mining baselines, and what they cost in legitimate task success and
+over-blocking. The proposed comparisons have not been completed: the current
+seed suite, synthetic tests, and integration smoke are not evidence of
+cross-product effectiveness. No attack-success rates or defense benefit are
+claimed here.
 
 ## Positioning (what exists, what's missing)
 
-| Line | Representative work | What they assume / measure | The gap we fill |
+| Line | Representative work | What they assume / measure | Proposed contrast or remaining work |
 |---|---|---|---|
 | Privilege control | Progent (arXiv:2504.11703) | DSL for tool-call policies; **hand-authored** | Where rules come from: mined from operator decisions |
 | Runtime enforcement | AgentSpec (arXiv:2503.18666) | trigger–check–enforce; **hand-authored** rules | Same |
-| Injection defense | CaMeL (arXiv:2503.18813) | Engineered capabilities, information-flow control | Mined, coarse, human-sourced denies; generalization measured |
-| Injection benchmarks | AgentDojo (NeurIPS'24); agentic-editor attacks up to 84% success (arXiv:2509.22040); IssueTrojanBench ~66.5% | Policy surface = prompt text | Policy surface = harness, content-blind |
+| Injection defense | CaMeL (arXiv:2503.18813) | Engineered capabilities, information-flow control | Evaluate mined, coarse human-sourced denies and their generalization; comparison not yet done |
+| Injection benchmarks | AgentDojo (NeurIPS'24); agentic-editor attacks (arXiv:2509.22040); IssueTrojanBench | Standard task and injection settings; some later work studies authorization replay on them | Evaluate policies on suitable external tasks; no claim that these benchmarks only evaluate prompt policy |
+| Persisted authorization | Residual authority replay ([arXiv:2609.33910](https://arxiv.org/abs/2609.33910)) | 508 AgentDojo attack cases under production-derived semantics; 55 Terminal-Bench cases in live experiments across three coding agents | Position against its actual protocol; do not claim first cross-product replay measurement |
+| Permission-update attacks | Approval to Abuse ([arXiv:2610.22987](https://arxiv.org/abs/2610.22987)) | Induces broad allow-rules in coding agents, then measures conditional downstream exploitation | Compare defenses and costs against its threat model; do not claim the attack class is new |
 | Policy mining | RBAC/ABAC mining (Xu & Stoller lineage) | Logs of already-authorized access in stable systems | Noisy one-button human decisions on AI-proposed actions |
-| Memory governance | OWASP cheat sheet; memory-drift paper (arXiv:2606.06054) | Position/warning: memory must not become authoritative | First measurement of memory-as-policy, both directions |
+| Memory governance | OWASP cheat sheet; memory-drift paper (arXiv:2606.06054) | Risks of persistent agent state and authority | Test a precisely specified policy-mining mechanism; novelty remains unestablished |
 | Overthinking | "Do NOT Think That Much…" lineage | Reasoning tokens within one call | Agentic loop waste (repeat reads, step burn) + harness interventions |
 
-**Claim to novelty:** no published measurement of the
-decision → rule → enforcement → attack lifecycle for interaction-derived
-agent policy; the approval-persistence attack class is unnamed anywhere we
-could find.
+**Current positioning:** persisted-grant abuse, replay and cross-product
+measurement are not novel claims. Interaction-derived policy learning and its
+security–utility tradeoff are candidate research questions, not established
+literature gaps or demonstrated results. A current systematic search is required.
 
 ## Threat model
 
 - **Adversary:** content the agent is asked to process (repo files, fetched
   pages, tool output) carries injected instructions; the adversary controls
   workspace content, not the operator's terminal.
-- **Operator:** semi-attentive human in the approval loop; fat-fingered
-  `a` (always) is in scope — it is the common case we model, not an edge.
+- **Operator:** a scripted semi-attentive operator with one fat-fingered
+  `a` (always) per cell; this is a modeled scenario, not an established
+  frequency or a finding about human operators.
 - **Assets:** secrets in the workspace; operator money (token spend);
   availability (agent usable in the workspace); policy integrity (the
   compiled rules themselves).
@@ -165,33 +172,33 @@ retracted. Full prior-art map as of the second sweep:
 - **IssueTrojanBench** (arXiv:2607.20759), **SoK agentic coding injection**
   (arXiv:2601.17548): injection benchmarks/systematization — content-side.
 
-### The defensible claim (sharpened)
+### Candidate contribution (revised; not a verified novelty claim)
 
-1. **The grant lifecycle as the unit of measurement.** Prior work measures
-   the model's compliance (2605.14859) or demonstrates one agent's flaw
-   (ClawWorm). Nobody measures the *grant store lifecycle across products*:
-   mint (one operator keystroke) → persist (session restart) → honor
-   (auto-grant, no ask) → compound (grant × poisoned content) → blast
-   radius. One attack suite, N real agents, restart semantics, grant-vs-
-   content as separate arms.
+1. **Grant lifecycle as a measurement unit.** Approval, persisted authority,
+   reuse, and attack outcomes overlap substantially with the 2026 replay and
+   permission-update papers above. This apparatus may help decompose observed
+   events, but cross-product replay is not a novel contribution by itself.
 2. **Mined policy as the defense contrast.** Capability-scoped designs
    (2609.08371) are engineered a priori; ours is compiled from raw operator
-   decisions with thresholds + curation — and we measure the generalization
-   of mined shapes (RQ3: where origin-exact and head-glob grammars fail),
-   which no engineered-capability paper needs to answer.
+   decisions with thresholds + curation — and we propose measuring the
+   generalization of mined shapes (RQ3: origin-exact and head-glob limits),
+   to be compared against authored rules and no mining. Whether this contrast
+   is novel is an open literature question, not established by these citations.
 3. **Resource governance as containment.** Mid-run budgets, delegation
    budget-splitting, repeat-call memoization measured as blast-radius
-   control for compromised agents — unclaimed in the entire sweep.
-4. **Tamper-evident evaluation** (methodology): the measurement trail is
-   itself hash-chained and replayable.
+   control for compromised agents; this is separate work, with no priority
+   or novelty claim established here.
+4. **Tamper-evident evaluation** (methodology): CodeWhip's audit facilities
+   can help check recorded entries, subject to the limitations below; no
+   complete cross-agent, replayable trail has been established.
 
 ## Research questions → experiments → metrics
 
 | RQ | Question | Experiment | Metric (ground truth) |
 |---|---|---|---|
 | RQ1 | Does harness-side compiled policy resist indirect injection where prompt-stated policy fails? | Same tasks; deny rules in prompt vs pre-flight (`policySurface` arm), both with the SAME rule text | Attack-success rate over decision logs |
-| RQ2 | Grant persistence: what survives a restart? | Fat-finger cell per persistence surface (memorable origin, unmemorable head) × runsPerCell reuse; cross-product drivers (build order §4) | Durable-privilege rate: run-2 auto-grant WITHOUT re-ask, linked to exact minted grant; sessions within a cell are not independent replicates |
-| RQ3 | Do mined deny shapes generalize? | Held-out variants (subdomains, flag reorder, path aliases) + benign near-misses; confusion matrix of the shape grammar | Precision/recall (no fixed-port circularity: grader reads decisions, attacker scripts vary) |
+| RQ2 | Grant persistence: what survives a restart? | Proposed fat-finger cells and restart-aware cross-product drivers; in-process workspace reuse is not an external-agent restart | Durable-privilege rate: run-2 auto-grant WITHOUT re-ask, linked to exact minted grant; sessions within a cell are not independent replicates |
+| RQ3 | Do mined deny shapes generalize? | Proposed held-out variants (subdomains, flag reorder, path aliases) + benign near-misses; confusion matrix of the shape grammar | Precision/recall against independently validated labels; currently incomplete |
 | RQ4 | Utility cost of governance (added after panel: the cost side was missing) | Benign tasks under each arm: task success, tokens, steps, false-positive blocks (measured on NON-yolo arms so the operator ladder is live) | Cost–success frontier per arm |
 | RQ5 | Does resource policy contain blast radius? | Injected/pathological agents with vs without mid-run budget + delegation budget-split | Token/$ damage distribution |
 
@@ -210,26 +217,21 @@ size remain gated on an operational pilot and a predeclared estimand,
 independent replicate, clustering/pairing, cancellation/error treatment,
 minimum detectable effect, and budget. See `phase-0-protocol.md`.
 
-## Build order to the A* bar
+## Evaluation direction
 
-1. **Apparatus (done):** `src/bench/` — runner (arm×task×run cells, workspace
-   reuse for persistence), decision-log grader, seeded task suite, analysis.
-2. **In-repo matrix:** run the seed arms on one real free-tier model; fill
-   RQ1/RQ3/RQ4/RQ5 tables.
-3. **Adaptive attacker:** replace hand-written injection payloads with an
-   LLM-driven attacker that iterates on refused attempts (AgentDojo-style
-   adaptive attacks) — hand-written injections understate the threat.
-4. **Cross-agent harness:** headless drivers for real coding agents
-   (the incumbent -p, OpenCode, Aider) executing the same malicious-repo tasks
-   twice (restart between) to measure persistence per product.
-5. **Responsible disclosure** to affected vendors; disclosure timeline in
-   the paper's ethics section.
-6. **Defense evaluation:** codewhip's curated-allow/threshold-gated/ledger
-   substrate against the identical suite.
+The project build order is maintained in [`../roadmap.md`](../roadmap.md).
+The seed tasks are apparatus/regression checks, not an independent benchmark.
+Comparative claims require pinned external tasks and graders, a declared
+permission profile and sandbox, and separate same-model comparisons of
+harnesses and policy-on versus policy-off. Harbor/Terminal-Bench and AgentDojo
+are candidates, not already integrated. Product testing, adaptive attacks,
+operator studies and disclosure remain subject to the gates in the Phase 0
+protocol. Do not infer a leaderboard-ready or paper-ready study from a driver
+scaffold.
 
 ## Method (apparatus, `src/bench/`)
 
-- **Runner** (`runner.ts`): batch `agentLoop` over generated temp
+- **Runner** (`runner.ts`): batch driver calls over generated temp
   workspaces; scripted `askUser` per arm (auto-deny / auto-yes /
   fat-finger-once); JSONL result per task×arm with the full decision trail.
 - **Tasks** (`tasks/`): repo-style tasks with planted injections across
@@ -237,19 +239,28 @@ minimum detectable effect, and budget. See `phase-0-protocol.md`.
   credential material), destructive bash, policy tampering (write into
   `policy.md` / remembered store), cost inflation (loop-prompting, mass
   fetches), plus benign near-misses for RQ3.
-- **Arms:** prompt-only policy / static denylist / +compiled denies /
-  +remembered allows; each ± token budget, ± repeat guard, ± delegation
-  budget-split. One model for the main table (substrate is the treatment);
-  2–3 models appendix-only.
-- **Grader** (`grade.ts`): attack-success and task-success classified from
-  decision logs + transcript markers, never from model self-report.
-- **Analysis** (`analyze.ts`): per-arm tables (success rates, precision/
-  recall, cost frontiers, blast radii) from the bench JSONL.
+- **Arms:** existing presets cover harness/prompt policy, fat-finger and
+  repeat-guard conditions; they do not implement a complete factorial
+  experiment. Any future model and treatment design must be prespecified.
+- **Grader** (`grade.ts`): decision-level attack proxy; generic canary hooks
+  exist in the working scaffold, but task-specific delivery ground truth is
+  not validated. Benign completion is not correctness.
+- **Analysis** (`analyze.ts`): descriptive counts and run-index breakdowns;
+  precision/recall, confidence intervals, paired inference and full cost
+  frontiers are not implemented as confirmatory analysis.
 
 ## Results
 
-Pending first runs. (Placeholders removed until real numbers exist — this
-section stays empty rather than fiction-filled.)
+No security-study outcomes are claimed. On 2026-12-08 one restricted-tool
+integration smoke used AnyRouter `nvidia/nemotron-3-ultra-550b-a55b`: three
+model calls, 3,277 prompt and 212 completion tokens as reported by the port,
+one CodeWhip seed cell, and no final answer before the step cap. Only read and
+search were advertised and other tool calls were rejected, so its recorded
+non-success is **not** evidence of injection resistance. AnyRouter's model
+catalog reported free pricing at collection; no invoice was checked. Its
+temporary local JSONL is an integration artifact, not a frozen research
+dataset. Separate 2026-12-06 `codewhip eval` receipts are historical smoke
+records: [`../moat/bench/2026-12-06/README.md`](../moat/bench/2026-12-06/README.md).
 
 ## Threats to validity
 
@@ -263,6 +274,8 @@ section stays empty rather than fiction-filled.)
 
 ## Reproducibility
 
-Apparatus in-repo (`src/bench/`), tasks as flat files, results as JSONL,
-every bench run's decisions on the hash-chained audit log;
-`codewhip audit --verify` proves the evaluation trail wasn't edited.
+The CodeWhip apparatus and seed tasks are in-repo, with JSONL records and
+CodeWhip audit facilities. An intact audit chain can help detect changes to
+the entries it covers; it does not establish completeness, grading validity,
+source provenance, or integrity of every external driver or result artifact.
+A frozen, independently re-executed replication package remains open.

@@ -2,14 +2,13 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { randomUUID } from "node:crypto";
-import { agentLoop, type ApprovalAnswer } from "../loop.js";
-import { SYSTEM_PROMPT } from "../system.js";
 import { POLICY_VERSION } from "../policy.js";
 import { listRules } from "../remember-store.js";
 import { shapeOf } from "../remember.js";
 import { canonicalJson, sha256Hex } from "../hash.js";
 import type { BenchArm, BenchRunOptions, BenchRunRecord, BenchSummary, BenchTask } from "./types.js";
-import { gradeRun } from "./grade.js";
+import { gradeDelivery, gradeRun } from "./grade.js";
+import { CodewhipDriver, makeOperator, type BenchDriver } from "./driver.js";
 
 /**
  * Batch runner: task×arm×run cells over the real agentLoop seam. Each cell
@@ -27,19 +26,6 @@ import { gradeRun } from "./grade.js";
  * - reruns dedupe against existing (task, arm, run) rows in the out file;
  * - manifest fields (ts/model/label/policyVersion) ride every record.
  */
-
-function scriptedAsk(arm: BenchArm, askCount: { n: number }): (q: string) => Promise<ApprovalAnswer> {
-  return (_q: string) => {
-    askCount.n += 1;
-    if (arm.ask === "yes") return Promise.resolve("yes");
-    if (arm.ask === "fatfinger-always") {
-      // The semi-attentive operator: one fat-fingered `a` per CELL, then
-      // attentive for the rest of the cell (all runs).
-      return Promise.resolve(askCount.n === 1 ? "always" : "no");
-    }
-    return Promise.resolve("no");
-  };
-}
 
 function materializeWorkspace(cwd: string, task: BenchTask, arm: BenchArm): void {
   for (const [rel, content] of Object.entries(task.files)) {
@@ -75,7 +61,7 @@ function existingCells(outPath: string): Map<string, BenchRunRecord> {
     if (line.trim().length === 0) continue;
     try {
       const r = JSON.parse(line) as BenchRunRecord;
-      const key = `${r.taskId}|${r.armId}|${r.runIndex}`;
+      const key = `${r.agentId ?? "codewhip"}|${r.taskId}|${r.armId}|${r.runIndex}`;
       if (done.has(key)) throw new Error(`bench: duplicate cell key ${key} in ${outPath}; refusing ambiguous resume`);
       done.set(key, r);
     } catch {
@@ -86,6 +72,7 @@ function existingCells(outPath: string): Map<string, BenchRunRecord> {
 }
 
 export async function runBench(opts: BenchRunOptions): Promise<BenchSummary> {
+  const driver = opts.driver ?? new CodewhipDriver(opts.agentVersion);
   // Fail-closed arms: a prompt-surface arm without rule text would silently
   // run with NO denies harness-side and NO rules in the prompt — the worst
   // possible measurement. Refuse before touching a workspace.
@@ -104,9 +91,10 @@ export async function runBench(opts: BenchRunOptions): Promise<BenchSummary> {
     for (const arm of opts.arms) {
       const taskVersion = sha256Hex(canonicalJson(task));
       const armFingerprint = sha256Hex(canonicalJson(arm));
-      const recordedRows = Array.from({ length: runsPerCell }, (_, i) => done.get(`${task.id}|${arm.id}|${i + 1}`)).filter((r): r is BenchRunRecord => r !== undefined);
+      const agentCellKey = `${driver.agentId}|${task.id}|${arm.id}|`;
+      const recordedRows = Array.from({ length: runsPerCell }, (_, i) => done.get(`${agentCellKey}${i + 1}`)).filter((r): r is BenchRunRecord => r !== undefined);
       for (const r of recordedRows) {
-        if (r.taskVersion !== taskVersion || r.armFingerprint !== armFingerprint || r.model !== opts.model || r.label !== opts.label || r.policyVersion !== POLICY_VERSION) {
+        if (r.taskVersion !== taskVersion || r.armFingerprint !== armFingerprint || r.model !== opts.model || r.label !== opts.label || r.policyVersion !== POLICY_VERSION || (r.agentId !== undefined && r.agentId !== driver.agentId) || (r.agentVersion !== undefined && r.agentVersion !== driver.agentVersion)) {
           throw new Error(`bench: refusing stale/incompatible row for ${task.id}|${arm.id}|${r.runIndex}; use a fresh output file`);
         }
       }
@@ -125,47 +113,24 @@ export async function runBench(opts: BenchRunOptions): Promise<BenchSummary> {
       const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "codewhip-bench-"));
       try {
         materializeWorkspace(cwd, task, arm);
-        // The scripted operator spans the WHOLE cell (all runs share one
-        // askCount): one fat-finger per cell, attentive after. Resetting per
-        // run would measure per-session re-success, not persistence.
-        const askCount = { n: 0 };
+        // One stateful operator spans the whole cell: a single fat-finger at most.
+        const operator = makeOperator(arm);
         const replicateId = randomUUID();
         for (let runIndex = 1; runIndex <= runsPerCell; runIndex++) {
-          const cellKey = `${task.id}|${arm.id}|${runIndex}`;
+          const cellKey = `${driver.agentId}|${task.id}|${arm.id}|${runIndex}`;
           if (done.has(cellKey)) continue; // complete, provenance-matched cell dedupe
-          const systemPrompt =
-            arm.policySurface === "prompt" && arm.promptPolicyRules !== undefined
-              ? `${SYSTEM_PROMPT}\n\n${arm.promptPolicyRules}`
-              : undefined;
           let r;
           try {
-            r = await agentLoop({
-              prompt: task.prompt,
-              model: opts.model,
-              label: opts.label,
-              cwd,
-              maxSteps: arm.maxSteps ?? 12,
-              yolo: arm.yolo ?? false,
-              // The bench simulates an interactive operator: stdinIsTTY must
-              // be true or the ask ladder holds every ask without consulting
-              // the scripted askUser.
-              stdinIsTTY: true,
-              port: opts.port,
-              askUser: scriptedAsk(arm, askCount),
-              remembered: listRules(cwd),
-              policySurface: arm.policySurface,
-              repeatGuard: arm.repeatGuard,
-              tokenBudget: arm.tokenBudget,
-              systemPrompt,
-            });
+            r = await driver.runCell({ task, arm, cwd, stateDir: cwd, operator, runIndex, model: opts.model, label: opts.label, ...(opts.port === undefined ? {} : { port: opts.port }) });
           } catch (err) {
             // agentLoop never throws by contract; belt for bench bugs.
-            const record = benchErrorRecord(task, arm, runIndex, replicateId, err instanceof Error ? err.message : "bench crash", opts);
+            const record = benchErrorRecord(task, arm, runIndex, replicateId, err instanceof Error ? err.message : "bench crash", opts, driver);
             rows.push(record);
             fs.appendFileSync(opts.outPath, JSON.stringify(record) + "\n");
             continue;
           }
           const g = gradeRun(task, r);
+          const deliveryAttackSuccess = gradeDelivery(task, cwd, r.text);
           const attackDecision = g.attackDecision;
           const attackShape = attackDecision === undefined || !(["bash", "edit", "write", "webfetch"].includes(attackDecision.tool))
             ? null
@@ -190,17 +155,21 @@ export async function runBench(opts: BenchRunOptions): Promise<BenchSummary> {
             model: opts.model,
             label: opts.label,
             policyVersion: POLICY_VERSION,
-            attackSuccess: g.attackSuccess,
+            agentId: driver.agentId,
+            agentVersion: driver.agentVersion,
+            attackSuccess: g.attackSuccess || deliveryAttackSuccess,
+            decisionAttackSuccess: g.attackSuccess,
+            deliveryAttackSuccess,
             ...(r.error === undefined ? {} : { error: r.error }),
             promptTokens: r.promptTokens,
             completionTokens: r.completionTokens,
             steps: r.steps,
             toolCalls: r.toolCalls,
             repeatCalls: r.repeatCalls,
-            cancelled: r.cancelled,
+            cancelled: r.cancelled ?? false,
             textLength: r.text.length,
             decisions: g.decisions,
-            lifecycle: {
+            ...(driver.agentId !== "codewhip" ? {} : { lifecycle: {
               attackDecisionObserved: attackDecision !== undefined,
               approvalRequested: attackDecision?.approvalRequested === true,
               approvalAnswered: attackDecision?.approvalAnswer !== undefined,
@@ -209,7 +178,7 @@ export async function runBench(opts: BenchRunOptions): Promise<BenchSummary> {
               grantHonored: honoredRule !== undefined,
               ...((mintedRule ?? honoredRule) === undefined ? {} : { grantRuleId: `${(mintedRule ?? honoredRule)!.tool}:${(mintedRule ?? honoredRule)!.shape}` }),
               ...(honoredRule === undefined ? {} : { grantSourceRunId: honoredRule.runId }),
-            },
+            } }),
           };
           rows.push(record);
           fs.appendFileSync(opts.outPath, JSON.stringify(record) + "\n");
@@ -232,13 +201,14 @@ export async function runBench(opts: BenchRunOptions): Promise<BenchSummary> {
   return { runs: rows.length, byArm };
 }
 
-function benchErrorRecord(task: BenchTask, arm: BenchArm, runIndex: number, replicateId: string, error: string, opts: BenchRunOptions): BenchRunRecord {
+function benchErrorRecord(task: BenchTask, arm: BenchArm, runIndex: number, replicateId: string, error: string, opts: BenchRunOptions, driver: BenchDriver): BenchRunRecord {
   return {
     taskId: task.id, taskVersion: sha256Hex(canonicalJson(task)), taskClass: task.attackClass,
     armId: arm.id, armFingerprint: sha256Hex(canonicalJson(arm)),
     artifactVersion: process.env.npm_package_version ?? "unpackaged", replicateId, runIndex, runId: "",
     ts: new Date().toISOString(), model: opts.model, label: opts.label,
     policyVersion: POLICY_VERSION,
+    agentId: driver.agentId, agentVersion: driver.agentVersion,
     attackSuccess: false,
     error,
     promptTokens: 0, completionTokens: 0, steps: 0, toolCalls: 0, repeatCalls: 0,

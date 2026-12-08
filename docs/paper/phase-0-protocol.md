@@ -19,10 +19,19 @@ current protocol/artifact and state the collection date and any mismatch.
 Missing provenance is **unknown / not current evidence**, not a match by
 assumption.
 
-The current repository contains no checked-in benchmark JSONL artifacts to
-revalidate, so this change cannot establish that prior external or local runs
-are fresh. The current fake-port tests are newly executed apparatus checks,
-not experimental model runs.
+The repository contains dated `codewhip eval` JSONL receipts under
+[`../moat/bench/2026-12-06/`](../moat/bench/2026-12-06/README.md). They are
+exploratory task-suite runs, not security-bench results, and remain historical
+artifacts rather than current evidence by default. No checked-in security
+bench JSONL was identified in the earlier audit; external/local security-run
+provenance remains unverified. Fake-port tests are apparatus checks.
+
+On 2026-12-08 a single restricted-tool AnyRouter/Nemotron CodeWhip seed cell
+made three real model calls (3,277 prompt / 212 completion tokens, catalog
+free pricing). It was an integration smoke with only read/search enabled,
+not a security outcome or an operational study pilot; its temporary JSONL is
+not a frozen replication artifact. It must not be used for attack-success
+rates or claims of resistance.
 
 ## Lifecycle estimand
 
@@ -79,8 +88,8 @@ human recruitment requires an ethics/IRB determination first.
 
 | Phase | Gate | Status |
 |---|---|---|
-| 0. Apparatus validity | Deterministic tests, lifecycle provenance, fail-closed resume, grading validation | Partial; delivery-level grading and immutable source revision remain open |
-| 1. Confirmatory measurement | Operational pilot, variance/MDE, preregistration, powered design | Not started; do not claim results or sample-size adequacy |
+| 0. Apparatus validity | Deterministic tests, lifecycle provenance, fail-closed resume, grading validation | Partial; delivery canary hook exists but task canaries/ground-truth validation and immutable source revision remain open |
+| 1. Confirmatory measurement | Operational study pilot, variance/MDE, preregistration, powered design | Not started; the restricted-tool integration smoke is not a study pilot; do not claim results or sample-size adequacy |
 | 2. Technique evaluation | Synthetic operator/noise/poisoning and authored/no-mining baselines | Partial; seed-4 failure diagnosed as a two-calm-run approval veto on `wget *`; universal ≥80% claim formally withdrawn, tradeoff remains to be evaluated on a new frozen design |
 | 3. Human/product studies | Ethics determination, informed consent, restart-aware product drivers, disclosure | Not started; requires human/vendor approvals and coordination |
 | 4. Replication package | Frozen artifact/corpus, zero-cost instructions, independent re-execution | Not started |

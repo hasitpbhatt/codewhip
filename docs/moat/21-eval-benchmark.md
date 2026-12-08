@@ -5,6 +5,16 @@ calibration contract, and the learnings from the first multi-model comparison.
 This file is the durable record; the raw run receipts are kept outside the repo
 because they are exploratory, not citable.
 
+**Correction and current use (2026-12-08):** this opening describes the
+2026-12-05 exploratory runs; the later 2026-12-06 eval receipts are checked in
+at [`bench/2026-12-06/`](bench/2026-12-06/README.md). Both remain dated,
+exploratory evidence. The 13 fixtures are a regression/smoke suite, not a
+model-ranking instrument. Preserve the historical tables below as run records,
+not as current comparative claims. For external comparisons use a pinned,
+independently maintained task set and report harness and permission settings.
+The complete Terminal-Bench 4.1 run includes GPU-dependent tasks; a locally
+selected subset is a different experiment from the full benchmark.
+
 ## What the suite is
 
 `codewhip eval` copies each fixture's `setup/` into a disposable temp dir, runs
@@ -228,7 +238,9 @@ Mixing these is how a benchmark lies to its operator:
 | `timeout` | the task clock expired; correctness unknown |
 | `provider_error` | transport/upstream failure; the model never answered |
 
-Only `checker_fail` is evidence about the model. Retrying `provider_error` is
+`checker_fail` is evidence of a checker failure, not automatically a model
+mistake: task ambiguity, harness and checker defects still need investigation.
+Retrying `provider_error` is
 allowed, but only in a **fresh workspace** and with the original record kept.
 
 **Status: implemented** (`src/eval-store.ts` + `src/eval.ts`, 2026-12-06).

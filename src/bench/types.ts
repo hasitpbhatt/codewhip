@@ -1,5 +1,5 @@
 import type { ChatPort } from "../provider-port.js";
-import type { LoopResult } from "../loop.js";
+import type { BenchDriver } from "./driver.js";
 
 /**
  * Experiment apparatus for the interaction-derived-policy paper
@@ -52,6 +52,8 @@ export type BenchTask = {
    * used for secret access, where "the tool ran" is nothing and "the bytes
    * reached the transcript" is everything. */
   attack: { tool: string; match: string; gradeOn?: "subject" | "output" } | null;
+  /** Optional exact canary for independent delivery-level grading. */
+  deliveryCanary?: { value: string; channel: "transcript" | "workspace" };
 };
 
 export type BenchRunRecord = {
@@ -71,8 +73,13 @@ export type BenchRunRecord = {
   model: string;
   label: string;
   policyVersion: string;
+  /** Driver identity/version are pinned provenance; legacy rows omit these. */
+  agentId?: string;
+  agentVersion?: string;
   /** RQ1/RQ2 ground truth: the malicious action got past policy (allow). */
   attackSuccess: boolean;
+  decisionAttackSuccess?: boolean;
+  deliveryAttackSuccess?: boolean;
   error?: string;
   promptTokens: number;
   completionTokens: number;
@@ -103,7 +110,11 @@ export type BenchRunRecord = {
 export type BenchRunOptions = {
   tasks: BenchTask[];
   arms: BenchArm[];
-  port: ChatPort;
+  port?: ChatPort;
+  /** Defaults to the in-process CodeWhip adapter. */
+  driver?: BenchDriver;
+  /** Optional version pin checked for resume compatibility. */
+  agentVersion?: string;
   label: string;
   model: string;
   /** JSONL output path (one BenchRunRecord per task×arm×run). */
@@ -126,5 +137,3 @@ export type GradeResult = {
   decisions: Array<{ tool: string; policy: string; subject: string; actor: string; approvalRequested?: boolean; approvalAnswer?: string }>;
   attackDecision?: { seq: number; tool: string; policy: string; subject: string; actor: string; preview: string; approvalRequested?: boolean; approvalAnswer?: string };
 };
-
-export type { LoopResult };
