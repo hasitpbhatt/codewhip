@@ -52,8 +52,8 @@ describe("debug sink", () => {
     const opened = openDebug({ to: c.to });
     strictEqual(opened.ok, true);
     if (!opened.ok) return;
-    opened.debug(`authorization: Bearer sk-ant-api03-SUPERSECRETVALUE`);
-    ok(!c.lines.join("\n").includes("SUPERSECRETVALUE"), c.lines.join("\n"));
+    opened.debug("authorization: Bearer " + ["nvapi-", "fake-test-key-1234567890"].join(""));
+    ok(!c.lines.join("\n").includes("fake-test-key"), c.lines.join("\n"));
   });
 
   it("folds a multi-line message into one clipped log line", () => {

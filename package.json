@@ -13,8 +13,13 @@
   "homepage": "https://github.com/hasitpbhatt/codewhip#readme",
   "type": "module",
   "main": "./dist/sdk.js",
+  "types": "./dist/sdk.d.ts",
   "exports": {
-    ".": "./dist/sdk.js",
+    ".": {
+      "types": "./dist/sdk.d.ts",
+      "import": "./dist/sdk.js",
+      "default": "./dist/sdk.js"
+    },
     "./package.json": "./package.json"
   },
   "bin": {
@@ -31,18 +36,19 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "node scripts/clean-dist.mjs && tsc",
+    "test:pack": "node scripts/pack-smoke.mjs",
     "dev": "tsx src/index.ts",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint src --deny-warnings",
-    "test": "tsx --test src/*.test.ts src/*/*.test.ts",
+    "test": "node scripts/test.mjs",
     "bench": "tsx src/bench/cli.ts",
     "calibrate": "node scripts/calibrate-tasks.mjs",
     "parity": "node scripts/parity.mjs",
     "immunity": "tsx src/immunity/cli.ts",
     "serve": "node dist/serve.js",
-    "prepublishOnly": "npm run lint && npm run typecheck && npm run build && npm test"
+    "prepublishOnly": "npm run lint && npm run typecheck && npm run build && npm test && npm run test:pack"
   },
   "keywords": [
     "codewhip",

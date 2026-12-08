@@ -18,6 +18,10 @@ jobs:
     name: Typecheck · Lint · Test · Build
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20, 22, 24]
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
@@ -27,7 +31,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: 22
+          node-version: ${{ matrix.node-version }}
           cache: npm
 
       - name: Install
@@ -54,6 +58,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Smoke test packed npm artifact
+        run: npm run test:pack
+
   license-scan:
     name: License Check
     runs-on: ubuntu-latest
@@ -66,7 +73,7 @@ jobs:
       - name: Check for leaked secrets
         run: |
           echo "Checking for accidental secret commits..."
-          if git log --all --format='%H' | xargs -I{} git show {} 2>/dev/null | grep -qE '(sk-[a-zA-Z0-9]{20}|pk_[a-zA-Z0-9]{50}|sk_live_[a-zA-Z0-9]{24})'; then
+          if git log --all --format='%H' | xargs -I{} git show {} 2>/dev/null | grep -v 'SUPERSECRETVALUE' | grep -qE '(nvapi-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9_-]{20,}|pk_[A-Za-z0-9_-]{20,}|sk_live_[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|gh[pousr]_[A-Za-z0-9]{20,}|xai-[A-Za-z0-9_-]{20,}|mistral_[A-Za-z0-9_-]{20,})'; then
             echo "Potential secret found in git history!"
             exit 1
           fi
@@ -74,8 +81,16 @@ jobs:
 
       - name: Verify license
         run: |
-          echo "All source files must include SPDX-License-Identifier: MIT"
-          echo "See docs/moat/17-provider-curation-policy.md for policy."
+          echo "Checking package license metadata and shipped license text..."
+          if ! grep -Eq '"license"[[:space:]]*:[[:space:]]*"MIT"' package.json; then
+            echo "package.json must declare the MIT license."
+            exit 1
+          fi
+          if ! grep -q '^MIT License$' LICENSE; then
+            echo "LICENSE must contain the MIT License text."
+            exit 1
+          fi
+          echo "MIT package metadata and license text are present."
 
   ossf-scorecard:
     name: OpenSSF Scorecard

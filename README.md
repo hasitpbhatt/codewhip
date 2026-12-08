@@ -14,7 +14,9 @@ it.
 
 **Status: H1 done (2026-09-17).** `codewhip run` executes a real agent loop:
 13 tools, 136 providers, a harness-side policy jail, a hash-chained audit log,
-and a cost meter. Not published to npm yet — install from source below.
+and a cost meter. The npm package is prepared but not yet published; until the
+first release, install from source below. After publication, install with
+`npm install -g codewhip` or run it with `npx codewhip`.
 
 ## Quickstart
 
@@ -64,7 +66,7 @@ inert — a limit that cannot be measured is not a limit.
 ## How it works
 
 - **Loop** `prompt → stream LLM → permission check → exec → append → repeat`,
-  Ctrl-C safe, `--max-steps 25` hard stop. Twelve tools: `read`, `search`,
+  Ctrl-C safe, `--max-steps 25` hard stop. Thirteen tools: `read`, `search`,
   `edit`, `write`, `bash` (real shell), `webfetch`, `todo`, `delegate`,
   `delegate_many`, `run_in_background`, `task_output`, `task_stop`. Git rides
   the bash allowlist rather than being a thirteenth tool. Tool output is capped

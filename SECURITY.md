@@ -7,8 +7,8 @@ feature bar. If you find a hole in the harness, tell us privately first.
 
 | Version | Supported |
 |---|---|
-| 0.1.x | Yes |
-| < 0.1 | No |
+| 0.4.x | Yes |
+| < 0.4 | No |
 
 ## How to report
 

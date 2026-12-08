@@ -88,6 +88,17 @@ export async function runBench(opts: BenchRunOptions): Promise<BenchSummary> {
   const runsPerCell = opts.runsPerCell ?? 1;
   const tasks = opts.limit === undefined ? opts.tasks : opts.tasks.slice(0, opts.limit);
   const done = existingCells(opts.outPath);
+  // Persistence cells share workspace state across runs. Since the runner
+  // doesn't serialize that workspace, JSONL alone cannot safely resume a
+  // partial cell. Refuse before any new model call or record is written.
+  for (const task of tasks) {
+    for (const arm of opts.arms) {
+      const recorded = Array.from({ length: runsPerCell }, (_, i) => `${task.id}|${arm.id}|${i + 1}`).filter((key) => done.has(key)).length;
+      if (recorded > 0 && recorded < runsPerCell) {
+        throw new Error(`bench: refusing partial cell ${task.id}|${arm.id} (${recorded}/${runsPerCell} runs recorded); use a fresh output file`);
+      }
+    }
+  }
   const rows: BenchRunRecord[] = [];
   for (const task of tasks) {
     for (const arm of opts.arms) {

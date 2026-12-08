@@ -7,6 +7,14 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+### Packaging
+
+- Prepared the npm artifact for installation testing: declaration-aware ESM
+  exports, clean builds that do not publish stale compiled tests, and a
+  tarball-install smoke test wired into CI and `prepublishOnly`.
+- Updated package-facing install guidance and the supported security-version
+  table. CI now builds/tests on Node 20, 22 and 24.
+
 Cost behavior: `--max-budget-usd` is a new *stop* condition, not a new price
 source — it meters through the existing `estimateCost` table and refuses to
 guess. Any route that prints `cost untracked` also refuses the flag. The free
